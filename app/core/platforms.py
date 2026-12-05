@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import Depends, Header, HTTPException, Query
 from sqlalchemy import ColumnElement
@@ -21,7 +21,7 @@ def normalize_platforms(values: Sequence[str] | None) -> list[Platform]:
     unknown = [v for v in cleaned if v not in ALLOWED]
     if unknown:
         raise ValueError(f"unknown platforms: {unknown}")
-    return cleaned  # type: ignore[return-value]
+    return cast(list[Platform], cleaned)
 
 
 def admin_platforms(values: Sequence[str] | None) -> list[Platform]:
@@ -44,7 +44,7 @@ def resolve_platform(
     raw = (platform or x_client_platform or "").strip().lower()
     if raw not in ALLOWED:
         raise HTTPException(status_code=400, detail="platform must be web, mobile, or tv")
-    return raw  # type: ignore[return-value]
+    return cast(Platform, raw)
 
 
 PlatformDep = Annotated[Platform, Depends(resolve_platform)]
