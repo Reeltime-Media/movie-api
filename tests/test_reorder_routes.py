@@ -25,6 +25,7 @@ from app.routers.admin import (  # noqa: E402
     series,
     tv_channels,
 )
+from app.services.admin import helpers as admin_helpers  # noqa: E402
 
 
 class FakeResult:
@@ -77,8 +78,9 @@ def client_for(monkeypatch):
 
     for module in (home_sections, hero_featured, promotions):
         monkeypatch.setattr(module, "cache_delete", fake_cache_delete)
-    for module in (movies, series, podcasts, tv_channels):
+    for module in (movies, podcasts, tv_channels):
         monkeypatch.setattr(module, "cache_delete_prefix", fake_cache_delete)
+    monkeypatch.setattr(admin_helpers, "cache_delete_prefix", fake_cache_delete)
     monkeypatch.setattr(home_sections, "get_section_admin", fake_section)
 
     def build(db, *, admin=True):
