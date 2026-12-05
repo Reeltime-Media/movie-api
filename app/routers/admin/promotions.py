@@ -17,7 +17,7 @@ from app.schemas.promotion_banner import (
 from app.services import r2_keys, storage
 from app.services.image_process import optimize_r2_image
 from app.services.promotion_banners import reorder_promotion_banners
-from app.services.response_cache import cache_delete
+from app.services.response_cache import cache_delete, cache_delete_prefix
 
 router = APIRouter()
 
@@ -60,7 +60,7 @@ async def create_admin_promotion_banner(
     await db.commit()
     await db.refresh(banner)
     await cache_delete(f"promos:{banner.placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("home-sections")
     return banner
 
 
@@ -77,7 +77,7 @@ async def reorder_admin_promotion_banners(
     await db.commit()
     for placement in placements:
         await cache_delete(f"promos:{placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("home-sections")
 
 
 @router.patch("/promotion-banners/{banner_id}", response_model=PromotionBannerRead)
@@ -101,7 +101,7 @@ async def update_admin_promotion_banner(
     await db.commit()
     await db.refresh(banner)
     await cache_delete(f"promos:{banner.placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("home-sections")
     return banner
 
 
@@ -119,7 +119,7 @@ async def delete_admin_promotion_banner(
     await db.delete(banner)
     await db.commit()
     await cache_delete(f"promos:{placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("home-sections")
 
 
 @router.post(

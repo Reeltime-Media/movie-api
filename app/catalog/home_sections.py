@@ -383,7 +383,7 @@ async def resolve_public_sections(
             # here. Show the active slides of that screen: its order, schedule and active flag.
             from app.catalog.hero_featured import resolve_hero_slides
 
-            slides = await resolve_hero_slides(db, placement="home")
+            slides = await resolve_hero_slides(db, placement="home", platform=platform)
             payload.hero_slides = slides[:cap] if cap else slides
             public.append(payload)
             continue

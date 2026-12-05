@@ -105,7 +105,10 @@ def test_reeltime_hero_endpoint_never_serves_tv5_slides(monkeypatch):
         raise AssertionError("TV5 slides must not be resolved for Reeltime")
 
     monkeypatch.setattr(public_hero, "cache_get_or_set", must_not_run)
-    assert asyncio.run(public_hero.list_hero_featured(db=None, placement="tv5_home")) == []
+    assert (
+        asyncio.run(public_hero.list_hero_featured(db=None, platform="web", placement="tv5_home"))
+        == []
+    )
 
 
 def test_a_slide_cannot_move_between_reeltime_and_tv5():

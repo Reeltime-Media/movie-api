@@ -12,14 +12,14 @@ from app.schemas.genre_rail import (
     GenreRailItemUpdate,
 )
 from app.services.genre_rails import enrich_admin_genre_rail_items, validate_genre_rail_add
-from app.services.response_cache import cache_delete
+from app.services.response_cache import cache_delete_prefix
 
 router = APIRouter()
 
 
 async def _bust_public_genre_rails_cache() -> None:
-    await cache_delete("genre-rails")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("genre-rails")
+    await cache_delete_prefix("home-sections")
 
 
 @router.get("/genre-rails", response_model=list[GenreRailItemRead])

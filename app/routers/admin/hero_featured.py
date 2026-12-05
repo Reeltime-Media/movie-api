@@ -21,7 +21,7 @@ from app.services.hero_featured import (
     reorder_hero_items,
     validate_hero_content,
 )
-from app.services.response_cache import cache_delete
+from app.services.response_cache import cache_delete_prefix
 
 router = APIRouter()
 
@@ -84,8 +84,8 @@ async def create_admin_hero_featured(
             raise ConflictError("This title is already featured for this placement") from exc
         raise
     await db.refresh(item)
-    await cache_delete(f"hero:{item.placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix(f"hero:{item.placement}")
+    await cache_delete_prefix("home-sections")
     enriched = await enrich_admin_hero_items(db, [item])
     return enriched[0]
 
@@ -102,8 +102,8 @@ async def reorder_admin_hero_featured(
         raise ConflictError(str(exc)) from exc
     await db.commit()
     for placement in placements:
-        await cache_delete(f"hero:{placement}")
-    await cache_delete("home-sections")
+        await cache_delete_prefix(f"hero:{placement}")
+    await cache_delete_prefix("home-sections")
 
 
 @router.patch("/hero-featured/{item_id}", response_model=HeroFeaturedItemRead)
@@ -159,8 +159,8 @@ async def update_admin_hero_featured(
             raise ConflictError("This title is already featured for this placement") from exc
         raise
     await db.refresh(item)
-    await cache_delete(f"hero:{item.placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix(f"hero:{item.placement}")
+    await cache_delete_prefix("home-sections")
     enriched = await enrich_admin_hero_items(db, [item])
     return enriched[0]
 
@@ -178,8 +178,8 @@ async def delete_admin_hero_featured(
     placement = item.placement
     await db.delete(item)
     await db.commit()
-    await cache_delete(f"hero:{placement}")
-    await cache_delete("home-sections")
+    await cache_delete_prefix(f"hero:{placement}")
+    await cache_delete_prefix("home-sections")
 
 
 @router.post("/hero-featured/uploads/start", response_model=HeroUploadStartRead)

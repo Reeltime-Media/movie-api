@@ -343,4 +343,4 @@ async def delete_admin_movie(movie_id: uuid.UUID, db: DBSession, _: AdminUser):
     await db.delete(movie)
     await db.commit()
     await cache_delete_prefix("movies:")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("home-sections")

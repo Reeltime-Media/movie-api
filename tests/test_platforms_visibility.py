@@ -21,8 +21,12 @@ os.environ.setdefault("R2_SECRET_ACCESS_KEY", "test")
 os.environ.setdefault("R2_BUCKET_NAME", "movies")
 os.environ.setdefault("R2_PUBLIC_URL", "https://cdn.example.com")
 
-from app.catalog import listing
+from decimal import Decimal
+
+from app.catalog import hero_featured, listing
+from app.catalog.coming_soon import resolve_coming_soon_movies
 from app.catalog.home_sections import resolve_public_sections
+from app.models.hero_featured_item import HeroFeaturedItem
 from app.core.exceptions import NotFoundError
 from app.dependencies.db import get_db
 from app.models.content import Content
@@ -30,7 +34,9 @@ from app.models.genre import Genre
 from app.models.home_section import HomeSection, HomeSectionItem
 from app.models.series import Series
 from app.core.platforms import PlatformDep
+from app.routers import free_today as free_today_router
 from app.routers import genres as genres_router
+from app.routers.admin import home_sections as admin_home_sections
 
 
 _NOW = datetime.now(UTC)
@@ -55,6 +61,23 @@ def _movie(*, slug: str, platforms: list[str]) -> Content:
 WEB_ONLY = _movie(slug="web-only", platforms=["web"])
 MOBILE_ONLY = _movie(slug="mobile-only", platforms=["mobile"])
 ALL_SURFACES = _movie(slug="everywhere", platforms=["mobile", "tv", "web"])
+
+
+def _series(*, slug: str, platforms: list[str]) -> Series:
+    return Series(
+        id=uuid.uuid4(),
+        slug=slug,
+        app="reeltime",
+        title=slug,
+        genres=[],
+        is_published=True,
+        platforms=platforms,
+        monthly_price_usd=Decimal("0"),
+        sort_order=0,
+    )
+
+
+WEB_ONLY_SERIES = _series(slug="web-series", platforms=["web"])
 
 
 class FakeScalars:
@@ -283,6 +306,120 @@ def test_genre_list_filters_by_platform(monkeypatch):
     assert response.status_code == 200
     names = {row["name"] for row in response.json()}
     assert names == {"Action"}
+
+
+def test_coming_soon_respects_platform():
+    movies = [WEB_ONLY, MOBILE_ONLY]
+
+    class ComingSoonDb:
+        async def execute(self, statement):
+            text = str(statement).lower()
+            if "from content" in text and "platforms" in text:
+                platform = _platform_from_stmt(statement)
+                return FakeResult(
+                    [m for m in movies if platform in m.platforms]
+                )
+            return FakeResult([])
+
+    web = asyncio.run(resolve_coming_soon_movies(ComingSoonDb(), platform="web"))
+    mobile = asyncio.run(resolve_coming_soon_movies(ComingSoonDb(), platform="mobile"))
+
+    assert [m.slug for m in web] == ["web-only"]
+    assert [m.slug for m in mobile] == ["mobile-only"]
+
+
+def test_free_today_missing_platform_returns_400(monkeypatch):
+    async def fake_resolve(_db, *, platform, **_kwargs):
+        assert platform == "web"
+        return []
+
+    async def cache_get_or_set(_key, loader):
+        return await loader()
+
+    monkeypatch.setattr(free_today_router, "resolve_free_today_movies", fake_resolve)
+    monkeypatch.setattr(free_today_router, "cache_get_or_set", cache_get_or_set)
+
+    app = FastAPI()
+    app.include_router(free_today_router.router)
+
+    async def override_db():
+        yield FakeDb()
+
+    app.dependency_overrides[get_db] = override_db
+    client = TestClient(app, raise_server_exceptions=False)
+
+    assert client.get("/free-today/").status_code == 400
+    assert client.get("/free-today/", headers={"X-Client-Platform": "web"}).status_code == 200
+
+
+def test_series_detail_404_when_not_on_platform():
+    db = FakeDb()
+
+    async def execute(_stmt):
+        return FakeResult(WEB_ONLY_SERIES)
+
+    db.execute = execute
+
+    with pytest.raises(NotFoundError):
+        asyncio.run(
+            listing.get_series_detail(
+                db,
+                platform="mobile",
+                slug="web-series",
+                current_user=None,
+            )
+        )
+
+
+def test_hero_slides_skip_movie_not_on_platform():
+    item = HeroFeaturedItem(
+        id=uuid.uuid4(),
+        content_type="movie",
+        content_id=WEB_ONLY.id,
+        placement="home",
+        is_active=True,
+        sort_order=0,
+    )
+
+    class HeroDb:
+        async def execute(self, statement):
+            text = str(statement).lower()
+            if "hero_featured_items" in text:
+                return FakeResult([item])
+            if "from content" in text and "platforms" in text:
+                platform = _platform_from_stmt(statement)
+                allowed = [m for m in [WEB_ONLY] if platform in m.platforms]
+                return FakeResult(allowed)
+            return FakeResult([])
+
+    web = asyncio.run(hero_featured.resolve_hero_slides(HeroDb(), placement="home", platform="web"))
+    mobile = asyncio.run(
+        hero_featured.resolve_hero_slides(HeroDb(), placement="home", platform="mobile")
+    )
+
+    assert len(web) == 1
+    assert web[0].slug == "web-only"
+    assert mobile == []
+
+
+def test_admin_home_invalidate_uses_cache_prefix(monkeypatch):
+    deleted: list[str] = []
+
+    async def capture_prefix(prefix: str) -> None:
+        deleted.append(prefix)
+
+    async def capture_delete(key: str) -> None:
+        deleted.append(key)
+
+    monkeypatch.setattr(admin_home_sections, "cache_delete_prefix", capture_prefix)
+    monkeypatch.setattr(admin_home_sections, "cache_delete", capture_delete)
+
+    asyncio.run(admin_home_sections._invalidate())
+
+    assert "home-sections" in deleted
+    assert "free-today" in deleted
+    assert "coming-soon" in deleted
+    assert "hero:home" in deleted
 
 
 def test_missing_platform_returns_400():

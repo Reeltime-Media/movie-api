@@ -59,8 +59,9 @@ def slide(order: int) -> HeroFeaturedSlideRead:
 
 
 def run(db, monkeypatch, slides):
-    async def fake_resolve(_db, *, placement="home"):
+    async def fake_resolve(_db, *, placement="home", platform="web"):
         assert placement == "home"
+        assert platform == "web"
         return slides
 
     monkeypatch.setattr(hero_featured, "resolve_hero_slides", fake_resolve)

@@ -26,16 +26,17 @@ from app.services.home_sections import (
     validate_item_limit,
     validate_section_create,
 )
-from app.services.response_cache import cache_delete
+from app.services.response_cache import cache_delete, cache_delete_prefix
 
 router = APIRouter()
 
 
 async def _invalidate() -> None:
-    await cache_delete("home-sections")
-    await cache_delete("free-today")
-    await cache_delete("genre-rails")
-    await cache_delete("hero:home")
+    await cache_delete_prefix("home-sections")
+    await cache_delete_prefix("free-today")
+    await cache_delete_prefix("coming-soon")
+    await cache_delete_prefix("genre-rails")
+    await cache_delete_prefix("hero:home")
     await cache_delete("promos:home")
 
 

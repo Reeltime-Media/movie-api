@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog._utils import utc_now
 from app.core.apps import REELTIME, TV5
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.hero_featured_item import HeroFeaturedItem
 from app.models.series import Series
@@ -54,11 +55,13 @@ async def resolve_hero_slides(
     db: AsyncSession,
     *,
     placement: str = "home",
+    platform: Platform | None = None,
 ) -> list[HeroFeaturedSlideRead]:
     items = await list_active_hero_items(db, placement=placement)
     if not items:
         return []
     app = app_for_placement(placement)
+    filter_by_platform = app == REELTIME and platform is not None
 
     # Batch-load all referenced movies and series in two queries (not per-item).
     movie_ids = [item.content_id for item in items if item.content_type == "movie"]
@@ -70,29 +73,35 @@ async def resolve_hero_slides(
     if movie_ids:
         from app.catalog.columns import content_list_load_options
 
+        movie_filters = [
+            Content.id.in_(movie_ids),
+            Content.type == "single",
+            Content.app == app,
+            Content.is_published.is_(True),
+        ]
+        if filter_by_platform:
+            movie_filters.append(platforms_contain(Content.platforms, platform))
         result = await db.execute(
             select(Content)
             .options(content_list_load_options())
-            .where(
-                Content.id.in_(movie_ids),
-                Content.type == "single",
-                Content.app == app,
-                Content.is_published.is_(True),
-            )
+            .where(*movie_filters)
         )
         movies_by_id = {row.id: row for row in result.scalars().all()}
 
     if series_ids:
         from app.catalog.columns import series_hero_load_options
 
+        series_filters = [
+            Series.id.in_(series_ids),
+            Series.is_published.is_(True),
+            Series.app == app,
+        ]
+        if filter_by_platform:
+            series_filters.append(platforms_contain(Series.platforms, platform))
         result = await db.execute(
             select(Series)
             .options(series_hero_load_options())
-            .where(
-                Series.id.in_(series_ids),
-                Series.is_published.is_(True),
-                Series.app == app,
-            )
+            .where(*series_filters)
         )
         series_by_id = {row.id: row for row in result.scalars().all()}
 

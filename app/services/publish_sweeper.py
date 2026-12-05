@@ -70,7 +70,7 @@ async def sweep_due_scheduled_movies(*, limit: int = 25) -> int:
         if promoted:
             await db.commit()
             await cache_delete_prefix("movies:")
-            await cache_delete("home-sections")
+            await cache_delete_prefix("home-sections")
         else:
             await db.rollback()
 
@@ -115,7 +115,7 @@ async def sweep_due_scheduled_series(*, limit: int = 25) -> int:
         if promoted:
             await db.commit()
             await cache_delete_prefix("series:")
-            await cache_delete("home-sections")
+            await cache_delete_prefix("home-sections")
         else:
             await db.rollback()
 

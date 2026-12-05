@@ -287,4 +287,4 @@ async def delete_admin_podcast(podcast_id: uuid.UUID, db: DBSession, _: AdminUse
     await db.delete(podcast)
     await db.commit()
     await cache_delete_prefix("podcasts:")
-    await cache_delete("home-sections")
+    await cache_delete_prefix("home-sections")
