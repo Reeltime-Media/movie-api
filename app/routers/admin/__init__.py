@@ -5,6 +5,7 @@ from app.routers.admin import (
     comments,
     dashboard,
     free_today,
+    genres,
     genre_rails,
     hero_featured,
     home_sections,
@@ -37,4 +38,5 @@ router.include_router(hero_featured.router)
 router.include_router(free_today.router)
 router.include_router(coming_soon.router)
 router.include_router(genre_rails.router)
+router.include_router(genres.router)
 router.include_router(home_sections.router)

@@ -14,6 +14,7 @@ from app.models.home_section import HomeSection
 from app.models.series import Series
 from app.routers import genres as genres_router
 from app.routers import series as series_router
+from app.routers.admin import genres as admin_genres
 from app.routers.admin import home_sections as admin_home_sections
 from app.routers.admin import movies as admin_movies
 from app.schemas.admin import AdminMovieCreate
@@ -318,6 +319,31 @@ async def test_patch_home_section_empty_platforms_422(monkeypatch):
             None,
         )
     assert exc.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_admin_list_genres_returns_all_without_platform_filter():
+    tv_only = Genre(
+        id=uuid.uuid4(),
+        name="Kun Khmer",
+        platforms=["tv"],
+        created_at=_NOW,
+    )
+    web_only = Genre(
+        id=uuid.uuid4(),
+        name="Drama",
+        platforms=["web"],
+        created_at=_NOW,
+    )
+
+    class GenreListDb:
+        async def execute(self, _statement):
+            return FakeResult(rows=[tv_only, web_only])
+
+    listed = await admin_genres.admin_list_genres(GenreListDb(), None)
+    names = {g.name for g in listed}
+    assert names == {"Kun Khmer", "Drama"}
+    assert {tuple(g.platforms) for g in listed} == {("tv",), ("web",)}
 
 
 @pytest.mark.asyncio
