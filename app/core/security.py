@@ -103,7 +103,9 @@ def create_playback_token(content_id: UUID, expires_in: int) -> str:
 def verify_playback_token(token: str, content_id: UUID) -> None:
     """Raise 401/403 unless `token` is a valid playback token for `content_id`."""
     _verify_scoped_token(
-        token, content_id, "playback",
+        token,
+        content_id,
+        "playback",
         "Playback token does not grant access to this content",
     )
 
@@ -118,6 +120,8 @@ def create_channel_playback_token(channel_id: UUID, expires_in: int) -> str:
 def verify_channel_playback_token(token: str, channel_id: UUID) -> None:
     """Raise 401/403 unless `token` is a valid playback token for `channel_id`."""
     _verify_scoped_token(
-        token, channel_id, "tv_playback",
+        token,
+        channel_id,
+        "tv_playback",
         "Playback token does not grant access to this channel",
     )

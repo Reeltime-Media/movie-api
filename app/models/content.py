@@ -20,7 +20,9 @@ class Content(Base):
     __tablename__ = "content"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    type: Mapped[str] = mapped_column(Text, nullable=False, index=True)  # 'single' | 'episode' | 'podcast'
+    type: Mapped[str] = mapped_column(
+        Text, nullable=False, index=True
+    )  # 'single' | 'episode' | 'podcast'
     # 'reeltime' | 'tv5' — see app/core/apps.py.
     app: Mapped[str] = mapped_column(
         Text, nullable=False, default="reeltime", server_default="reeltime", index=True

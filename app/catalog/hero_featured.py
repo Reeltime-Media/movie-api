@@ -19,7 +19,6 @@ def app_for_placement(placement: str) -> str:
     return TV5 if placement.startswith("tv5") else REELTIME
 
 
-
 async def reorder_hero_items(db: AsyncSession, ids: list[UUID]) -> set[str]:
     """Apply a slide order, or nothing if any id is wrong. Returns the placements touched."""
     result = await db.execute(select(HeroFeaturedItem).where(HeroFeaturedItem.id.in_(ids)))

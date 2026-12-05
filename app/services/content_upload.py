@@ -63,9 +63,7 @@ async def complete_multipart_upload(
         key=lambda x: x["PartNumber"],
     )
     try:
-        await asyncio.to_thread(
-            storage.complete_multipart_upload, source_key, upload_id, r2_parts
-        )
+        await asyncio.to_thread(storage.complete_multipart_upload, source_key, upload_id, r2_parts)
     except Exception as exc:
         raise HTTPException(
             status_code=409, detail=f"Failed to complete multipart upload: {exc}"

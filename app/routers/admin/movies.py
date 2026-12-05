@@ -291,8 +291,7 @@ async def complete_admin_movie_asset_upload(
         existence = await asyncio.gather(
             *(asyncio.to_thread(storage.object_exists, k) for k in keys_to_check)
         )
-        labels = [k for k in ("source_key", "poster_key", "banner_key")
-                  if getattr(data, k)]
+        labels = [k for k in ("source_key", "poster_key", "banner_key") if getattr(data, k)]
         for exists, label in zip(existence, labels, strict=True):
             if not exists:
                 raise HTTPException(
