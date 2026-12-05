@@ -21,7 +21,11 @@ from app.schemas.content import AdminContentRead, ContentRead, ContentUpdate, Mo
 from app.schemas.match import MatchDetailsWrite
 from app.schemas.pagination import PaginatedResponse, PaginationDep, build_paginated_response
 from app.services import r2_keys, storage
-from app.services.admin.helpers import purchase_counts_for_content, reorder_items, watch_counts_for_content
+from app.services.admin.helpers import (
+    purchase_counts_for_content,
+    reorder_items,
+    watch_counts_for_content,
+)
 from app.services.content_delete import delete_content_dependencies
 from app.services.content_publish import apply_movie_publish_state, ensure_movie_publishable
 from app.services.content_slug import unique_content_slug
@@ -289,7 +293,7 @@ async def complete_admin_movie_asset_upload(
         )
         labels = [k for k in ("source_key", "poster_key", "banner_key")
                   if getattr(data, k)]
-        for exists, label in zip(existence, labels):
+        for exists, label in zip(existence, labels, strict=True):
             if not exists:
                 raise HTTPException(
                     status_code=409,

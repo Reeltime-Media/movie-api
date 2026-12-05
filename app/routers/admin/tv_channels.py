@@ -7,7 +7,6 @@ from sqlalchemy import select
 
 from app.core.exceptions import NotFoundError
 from app.dependencies import AdminUser, DBSession
-from app.services.admin.helpers import reorder_items
 from app.models.tv_channel import TVChannel
 from app.schemas.channel import (
     TVChannelCreate,
@@ -20,6 +19,7 @@ from app.schemas.channel import (
 )
 from app.schemas.pagination import PaginatedResponse, PaginationDep, build_paginated_response
 from app.services import live_client, r2_keys, storage
+from app.services.admin.helpers import reorder_items
 from app.services.content_slug import slugify
 from app.services.pagination import paginate_query
 from app.services.response_cache import cache_delete_prefix

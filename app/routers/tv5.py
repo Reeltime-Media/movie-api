@@ -25,7 +25,11 @@ from app.schemas.pagination import PaginatedResponse, PaginationDep, build_pagin
 from app.schemas.series import SeriesListItemRead, SeriesRead
 from app.schemas.subscription_plan import SubscriptionPlanRead
 from app.schemas.tv5 import Tv5MatchListItemRead
-from app.services.content_access import can_access_content, has_series_purchase, user_has_active_subscription
+from app.services.content_access import (
+    can_access_content,
+    has_series_purchase,
+    user_has_active_subscription,
+)
 from app.services.hero_featured import TV5_HOME_PLACEMENT, resolve_hero_slides
 from app.services.pagination import paginate_query
 from app.services.response_cache import cache_get_or_set
