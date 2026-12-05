@@ -23,7 +23,7 @@ async def reorder_items(
     if not ids:
         return
     result = await db.execute(select(model_class).where(model_class.id.in_(ids)))
-    by_id = {row.id: row for row in result.scalars().all()}
+    by_id: dict[Any, Any] = {row.id: row for row in result.scalars().all()}
     for index, item_id in enumerate(ids):
         if item_id in by_id:
             by_id[item_id].sort_order = index
