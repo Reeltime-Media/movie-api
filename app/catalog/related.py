@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.columns import content_list_load_options, series_list_load_options
 from app.core.apps import REELTIME
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.series import Series
 
@@ -15,6 +16,7 @@ async def related_movies(
     db: AsyncSession,
     *,
     movie: Content,
+    platform: Platform,
     limit: int = 8,
 ) -> list[Content]:
     genres = [g for g in (movie.genres or []) if g]
@@ -26,6 +28,7 @@ async def related_movies(
             Content.app == REELTIME,
             Content.is_published.is_(True),
             Content.id != movie.id,
+            platforms_contain(Content.platforms, platform),
         )
         .order_by(Content.created_at.desc())
         .limit(limit)
@@ -40,6 +43,7 @@ async def related_movies(
                 Content.is_published.is_(True),
                 Content.id != movie.id,
                 Content.genres.overlap(genres),
+                platforms_contain(Content.platforms, platform),
             )
             .order_by(Content.created_at.desc())
             .limit(limit)
@@ -59,6 +63,7 @@ async def related_movies(
             Content.app == REELTIME,
             Content.is_published.is_(True),
             Content.id.not_in(existing_ids),
+            platforms_contain(Content.platforms, platform),
         )
         .order_by(Content.created_at.desc())
         .limit(limit - len(items))
@@ -70,6 +75,7 @@ async def related_series(
     db: AsyncSession,
     *,
     series: Series,
+    platform: Platform,
     limit: int = 8,
 ) -> list[Series]:
     genres = [g for g in (series.genres or []) if g]
@@ -80,6 +86,7 @@ async def related_series(
             Series.is_published.is_(True),
             Series.app == REELTIME,
             Series.id != series.id,
+            platforms_contain(Series.platforms, platform),
         )
         .order_by(Series.created_at.desc())
         .limit(limit)
@@ -93,6 +100,7 @@ async def related_series(
                 Series.app == REELTIME,
                 Series.id != series.id,
                 Series.genres.overlap(genres),
+                platforms_contain(Series.platforms, platform),
             )
             .order_by(Series.created_at.desc())
             .limit(limit)
@@ -111,6 +119,7 @@ async def related_series(
             Series.is_published.is_(True),
             Series.app == REELTIME,
             Series.id.not_in(existing_ids),
+            platforms_contain(Series.platforms, platform),
         )
         .order_by(Series.created_at.desc())
         .limit(limit - len(items))

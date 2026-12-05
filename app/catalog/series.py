@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.series import Series
 
@@ -14,6 +15,7 @@ async def get_series_or_404(
     *,
     published_only: bool = False,
     app: str | None = None,
+    platform: Platform | None = None,
 ) -> Series:
     """``app`` limits public reads to one app's catalog; admin edits pass None."""
     stmt = select(Series).where(Series.slug == slug)
@@ -21,6 +23,8 @@ async def get_series_or_404(
         stmt = stmt.where(Series.app == app)
     if published_only:
         stmt = stmt.where(Series.is_published.is_(True))
+    if platform is not None:
+        stmt = stmt.where(platforms_contain(Series.platforms, platform))
     result = await db.execute(stmt)
     series = result.scalar_one_or_none()
     if not series:

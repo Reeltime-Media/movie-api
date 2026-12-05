@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.apps import REELTIME
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.free_today_item import FreeTodayItem
 from app.models.home_section import HomeSection, HomeSectionItem
@@ -39,7 +40,9 @@ async def is_free_today(db: AsyncSession, content_id: UUID) -> bool:
     return result.scalar_one_or_none() is not None
 
 
-async def resolve_free_today_movies(db: AsyncSession) -> list[Content]:
+async def resolve_free_today_movies(
+    db: AsyncSession, *, platform: Platform | None = None
+) -> list[Content]:
     """Published movies currently listed, in rail order.
 
     Prefer a visible home_sections free_today rail when it has items; else legacy table.
@@ -76,6 +79,11 @@ async def resolve_free_today_movies(db: AsyncSession) -> list[Content]:
                     Content.type == "single",
                     Content.app == REELTIME,
                     Content.is_published.is_(True),
+                    *(
+                        [platforms_contain(Content.platforms, platform)]
+                        if platform is not None
+                        else []
+                    ),
                 )
                 .order_by(
                     HomeSectionItem.sort_order.asc(),
@@ -86,11 +94,19 @@ async def resolve_free_today_movies(db: AsyncSession) -> list[Content]:
             result = await db.execute(stmt)
             return list(result.scalars().all())
 
+    platform_clause = (
+        [platforms_contain(Content.platforms, platform)] if platform is not None else []
+    )
     stmt = (
         select(Content)
         .options(content_list_load_options())
         .join(FreeTodayItem, FreeTodayItem.content_id == Content.id)
-        .where(Content.type == "single", Content.app == REELTIME, Content.is_published.is_(True))
+        .where(
+            Content.type == "single",
+            Content.app == REELTIME,
+            Content.is_published.is_(True),
+            *platform_clause,
+        )
         .order_by(FreeTodayItem.sort_order.asc(), FreeTodayItem.created_at.desc())
         .limit(FREE_TODAY_MAX)
     )

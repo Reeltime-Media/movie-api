@@ -17,6 +17,7 @@ from app.catalog.series import (
 )
 from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.exceptions import NotFoundError
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.series import Series
 from app.models.user import User
@@ -28,9 +29,16 @@ from app.services.pagination import paginate_query
 from app.services.response_cache import CATALOG_TTL_SECONDS, cache_get_async, cache_set_async
 
 
+def _apply_platform(stmt, model, platform: Platform | None):
+    if platform is not None:
+        return stmt.where(platforms_contain(model.platforms, platform))
+    return stmt
+
+
 async def list_published_series(
     db: AsyncSession,
     *,
+    platform: Platform | None = None,
     page: int,
     page_size: int,
     search: str | None = None,
@@ -40,8 +48,8 @@ async def list_published_series(
     app: str = REELTIME,
 ):
     cache_key = (
-        f"series:app={app}:search={search}:genre={genre}:free={free}:short={short}:"
-        f"page={page}:page_size={page_size}"
+        f"series:app={app}:platform={platform or '*'}:search={search}:genre={genre}:free={free}:"
+        f"short={short}:page={page}:page_size={page_size}"
     )
     cached = await cache_get_async(cache_key)
     if cached is not None:
@@ -53,6 +61,7 @@ async def list_published_series(
         .where(Series.is_published.is_(True), Series.app == app)
         .order_by(Series.sort_order.asc(), Series.created_at.desc())
     )
+    stmt = _apply_platform(stmt, Series, platform)
     stmt = apply_catalog_search(stmt, Series, search=search)
     stmt = apply_catalog_genre(stmt, Series, genre=genre)
     if short is not None:
@@ -93,11 +102,14 @@ async def list_published_series(
 async def list_related_series(
     db: AsyncSession,
     *,
+    platform: Platform,
     slug: str,
     limit: int = 8,
 ) -> list[SeriesListItemRead]:
-    series = await get_series_or_404(db, slug, published_only=True, app=REELTIME)
-    items = await related_series(db, series=series, limit=limit)
+    series = await get_series_or_404(
+        db, slug, published_only=True, app=REELTIME, platform=platform
+    )
+    items = await related_series(db, series=series, platform=platform, limit=limit)
     ids = [item.id for item in items]
     counts = await free_episode_counts_by_series(db, ids)
     regions = await regions_by_series(db, ids)
@@ -115,17 +127,23 @@ async def list_related_series(
 async def get_series_detail(
     db: AsyncSession,
     *,
+    platform: Platform | None = None,
     slug: str,
     current_user: User | None,
     app: str = REELTIME,
 ) -> Series:
     published_only = not current_user or current_user.role != ROLE_ADMIN
-    return await get_series_or_404(db, slug, published_only=published_only, app=app)
+    series = await get_series_or_404(db, slug, published_only=published_only, app=app)
+    is_admin = bool(current_user and current_user.role == ROLE_ADMIN)
+    if platform is not None and not is_admin and platform not in (series.platforms or []):
+        raise NotFoundError("Series not found")
+    return series
 
 
 async def list_published_movies(
     db: AsyncSession,
     *,
+    platform: Platform | None = None,
     page: int,
     page_size: int,
     search: str | None = None,
@@ -133,7 +151,8 @@ async def list_published_movies(
     free: bool | None = None,
 ):
     cache_key = (
-        f"movies:search={search}:genre={genre}:free={free}:page={page}:page_size={page_size}"
+        f"movies:platform={platform or '*'}:search={search}:genre={genre}:free={free}:"
+        f"page={page}:page_size={page_size}"
     )
     cached = await cache_get_async(cache_key)
     if cached is not None:
@@ -142,9 +161,14 @@ async def list_published_movies(
     stmt = (
         select(Content)
         .options(content_list_load_options())
-        .where(Content.type == "single", Content.app == REELTIME, Content.is_published.is_(True))
+        .where(
+            Content.type == "single",
+            Content.app == REELTIME,
+            Content.is_published.is_(True),
+        )
         .order_by(Content.sort_order.asc(), Content.created_at.desc())
     )
+    stmt = _apply_platform(stmt, Content, platform)
     stmt = apply_catalog_search(stmt, Content, search=search)
     stmt = apply_catalog_genre(stmt, Content, genre=genre)
     if free:
@@ -163,6 +187,7 @@ async def list_published_movies(
 async def list_related_movies(
     db: AsyncSession,
     *,
+    platform: Platform,
     slug: str,
     limit: int = 8,
 ) -> list[ContentListItemRead]:
@@ -171,18 +196,20 @@ async def list_related_movies(
         Content.type == "single",
         Content.app == REELTIME,
         Content.is_published.is_(True),
+        platforms_contain(Content.platforms, platform),
     )
     result = await db.execute(stmt)
     movie = result.scalar_one_or_none()
     if not movie:
         raise NotFoundError("Movie not found")
-    items = await related_movies(db, movie=movie, limit=limit)
+    items = await related_movies(db, movie=movie, platform=platform, limit=limit)
     return [ContentListItemRead.model_validate(item) for item in items]
 
 
 async def get_movie_detail(
     db: AsyncSession,
     *,
+    platform: Platform | None = None,
     slug: str,
     current_user: User | None,
     guest_id: str | None,
@@ -196,6 +223,8 @@ async def get_movie_detail(
         raise NotFoundError("Movie not found")
 
     is_admin = bool(current_user and current_user.role == ROLE_ADMIN)
+    if platform is not None and not is_admin and platform not in (movie.platforms or []):
+        raise NotFoundError("Movie not found")
     if not movie.is_published and not is_admin:
         if not await is_coming_soon(db, movie.id):
             raise NotFoundError("Movie not found")
@@ -213,6 +242,7 @@ async def list_series_episodes(
     db: AsyncSession,
     series: Series,
     *,
+    platform: Platform | None = None,
     entitled: bool,
     is_admin: bool,
     page: int,
@@ -224,6 +254,7 @@ async def list_series_episodes(
         .where(Content.series_id == series.id, Content.is_published.is_(True))
         .order_by(Content.season_number, Content.episode_number)
     )
+    stmt = _apply_platform(stmt, Content, platform)
     episodes, total = await paginate_query(db, stmt, page=page, page_size=page_size)
     items: list[ContentRead] = []
     for episode in episodes:

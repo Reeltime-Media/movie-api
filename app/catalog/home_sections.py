@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog._utils import normalize_genre
 from app.core.apps import REELTIME
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.hero_featured_item import HeroFeaturedItem
 from app.models.home_section import HomeSection, HomeSectionItem
@@ -279,7 +280,9 @@ async def free_today_content_ids_from_sections(db: AsyncSession) -> set[UUID]:
     return set(result.scalars().all())
 
 
-async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRead]:
+async def resolve_public_sections(
+    db: AsyncSession, *, platform: Platform
+) -> list[HomeSectionPublicRead]:
     result = await db.execute(
         select(HomeSection)
         .where(HomeSection.is_visible.is_(True))
@@ -321,6 +324,7 @@ async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRea
                 Content.type == "single",
                 Content.app == REELTIME,
                 Content.is_published.is_(True),
+                platforms_contain(Content.platforms, platform),
             )
         )
         movies_by_id = {m.id: m for m in movies_result.scalars().all()}
@@ -331,7 +335,12 @@ async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRea
         series_result = await db.execute(
             select(Series)
             .options(series_list_load_options())
-            .where(Series.id.in_(series_ids), Series.is_published.is_(True), Series.app == REELTIME)
+            .where(
+                Series.id.in_(series_ids),
+                Series.is_published.is_(True),
+                Series.app == REELTIME,
+                platforms_contain(Series.platforms, platform),
+            )
         )
         series_by_id = {s.id: s for s in series_result.scalars().all()}
 
@@ -352,6 +361,8 @@ async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRea
 
     public: list[HomeSectionPublicRead] = []
     for section in sections:
+        if platform not in (section.platforms or []):
+            continue
         cap = effective_item_limit(section.type, section.item_limit)
         rows = items_by_section.get(section.id, [])
         payload = HomeSectionPublicRead(
@@ -438,7 +449,11 @@ async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRea
                 series_fallback = await db.execute(
                     select(Series)
                     .options(series_list_load_options())
-                    .where(Series.is_published.is_(True), Series.app == REELTIME)
+                    .where(
+                        Series.is_published.is_(True),
+                        Series.app == REELTIME,
+                        platforms_contain(Series.platforms, platform),
+                    )
                     .order_by(Series.created_at.desc())
                     .limit(cap or 12)
                 )
@@ -473,14 +488,14 @@ async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRea
 
                 movie_items = [
                     ContentListItemRead.model_validate(m)
-                    for m in await resolve_free_today_movies(db)
+                    for m in await resolve_free_today_movies(db, platform=platform)
                 ]
             elif section.type == "coming_soon":
                 from app.catalog.coming_soon import resolve_coming_soon_movies
 
                 movie_items = [
                     ContentListItemRead.model_validate(m)
-                    for m in await resolve_coming_soon_movies(db)
+                    for m in await resolve_coming_soon_movies(db, platform=platform)
                 ]
             elif section.type in ("trending", "most_watched"):
                 from app.catalog.columns import content_list_load_options
@@ -492,6 +507,7 @@ async def resolve_public_sections(db: AsyncSession) -> list[HomeSectionPublicRea
                         Content.type == "single",
                         Content.app == REELTIME,
                         Content.is_published.is_(True),
+                        platforms_contain(Content.platforms, platform),
                     )
                     .order_by(Content.created_at.desc())
                     .limit((cap or 12) + 10)

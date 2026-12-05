@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog._utils import normalize_genre
 from app.core.apps import REELTIME
+from app.core.platforms import Platform, platforms_contain
 from app.models.content import Content
 from app.models.genre_rail_item import GenreRailItem
 from app.schemas.content import ContentListItemRead
@@ -64,7 +65,7 @@ async def validate_genre_rail_add(db: AsyncSession, genre_name: str, content_id:
     return genre
 
 
-async def resolve_genre_rails(db: AsyncSession) -> list[GenreRailRead]:
+async def resolve_genre_rails(db: AsyncSession, *, platform: Platform) -> list[GenreRailRead]:
     """Published movies grouped by genre, each rail in admin sort order."""
     from app.catalog.columns import content_list_load_options
 
@@ -88,6 +89,7 @@ async def resolve_genre_rails(db: AsyncSession) -> list[GenreRailRead]:
             Content.type == "single",
             Content.app == REELTIME,
             Content.is_published.is_(True),
+            platforms_contain(Content.platforms, platform),
         )
     )
     movies_by_id = {movie.id: movie for movie in movies_result.scalars().all()}

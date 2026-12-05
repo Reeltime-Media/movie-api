@@ -64,13 +64,19 @@ def run(db, monkeypatch, slides):
         return slides
 
     monkeypatch.setattr(hero_featured, "resolve_hero_slides", fake_resolve)
-    return asyncio.run(home_sections.resolve_public_sections(db))
+    return asyncio.run(home_sections.resolve_public_sections(db, platform="web"))
 
 
 def test_a_slide_added_after_the_section_was_linked_still_shows(monkeypatch):
     # The section only links 3 of the 4 slides (what the old one-time migration left behind);
     # the first slide, added later in the Hero carousel screen, used to be missing.
-    hero = HomeSection(id=uuid.uuid4(), type="hero", is_visible=True, sort_order=0)
+    hero = HomeSection(
+        id=uuid.uuid4(),
+        type="hero",
+        is_visible=True,
+        sort_order=0,
+        platforms=["web", "mobile", "tv"],
+    )
     linked_heroes = [
         HeroFeaturedItem(id=uuid.uuid4(), content_type="custom", title=f"slide {n}", sort_order=n)
         for n in (1, 2, 3)
@@ -93,7 +99,13 @@ def test_a_slide_added_after_the_section_was_linked_still_shows(monkeypatch):
 
 
 def test_a_hero_section_with_no_linked_items_shows_the_slides(monkeypatch):
-    hero = HomeSection(id=uuid.uuid4(), type="hero", is_visible=True, sort_order=0)
+    hero = HomeSection(
+        id=uuid.uuid4(),
+        type="hero",
+        is_visible=True,
+        sort_order=0,
+        platforms=["web", "mobile", "tv"],
+    )
 
     public = run(FakeDb([hero], []), monkeypatch, [slide(0), slide(1)])
 
@@ -101,7 +113,13 @@ def test_a_hero_section_with_no_linked_items_shows_the_slides(monkeypatch):
 
 
 def test_the_hero_cap_still_applies(monkeypatch):
-    hero = HomeSection(id=uuid.uuid4(), type="hero", is_visible=True, sort_order=0)
+    hero = HomeSection(
+        id=uuid.uuid4(),
+        type="hero",
+        is_visible=True,
+        sort_order=0,
+        platforms=["web", "mobile", "tv"],
+    )
     many = [slide(n) for n in range(15)]
 
     public = run(FakeDb([hero], []), monkeypatch, many)

@@ -22,6 +22,7 @@ from sqlalchemy import select
 from app.catalog.content_slug import unique_content_slug
 from app.catalog.listing import get_movie_detail, list_published_movies, list_related_movies
 from app.core.content_status import validate_content_status
+from app.core.platforms import PlatformDep
 from app.core.exceptions import NotFoundError
 from app.core.guest import get_guest_id
 from app.dependencies import AdminUser, DBSession, OptionalUser
@@ -197,6 +198,7 @@ async def abort_movie_upload(data: MultipartUploadAbort, _: AdminUser):
 async def list_movies(
     request: Request,
     db: DBSession,
+    platform: PlatformDep,
     pagination: PaginationDep,
     search: str | None = Query(
         default=None,
@@ -216,6 +218,7 @@ async def list_movies(
     _ = request  # SlowAPI
     return await list_published_movies(
         db,
+        platform=platform,
         page=pagination.page,
         page_size=pagination.page_size,
         search=search,
@@ -228,15 +231,28 @@ async def list_movies(
 async def get_related_movies(
     slug: str,
     db: DBSession,
+    platform: PlatformDep,
     limit: int = Query(default=8, ge=1, le=24),
 ):
-    return await list_related_movies(db, slug=slug, limit=limit)
+    return await list_related_movies(db, platform=platform, slug=slug, limit=limit)
 
 
 @router.get("/{slug}", response_model=ContentRead)
-async def get_movie(slug: str, db: DBSession, request: Request, current_user: OptionalUser):
+async def get_movie(
+    slug: str,
+    db: DBSession,
+    platform: PlatformDep,
+    request: Request,
+    current_user: OptionalUser,
+):
     guest_id = None if current_user else get_guest_id(request)
-    return await get_movie_detail(db, slug=slug, current_user=current_user, guest_id=guest_id)
+    return await get_movie_detail(
+        db,
+        platform=platform,
+        slug=slug,
+        current_user=current_user,
+        guest_id=guest_id,
+    )
 
 
 @router.patch("/{slug}", response_model=ContentRead)

@@ -36,6 +36,7 @@ from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.content_status import validate_content_status
 from app.core.exceptions import NotFoundError
 from app.core.guest import get_guest_id
+from app.core.platforms import PlatformDep
 from app.dependencies import AdminUser, DBSession, OptionalUser
 from app.models.content import Content
 from app.models.series import Series
@@ -90,6 +91,7 @@ router = APIRouter(prefix="/series", tags=["series"])
 async def list_series(
     request: Request,
     db: DBSession,
+    platform: PlatformDep,
     pagination: PaginationDep,
     search: str | None = Query(
         default=None,
@@ -114,6 +116,7 @@ async def list_series(
     _ = request  # SlowAPI
     return await list_published_series(
         db,
+        platform=platform,
         page=pagination.page,
         page_size=pagination.page_size,
         search=search,
@@ -127,14 +130,17 @@ async def list_series(
 async def get_related_series(
     slug: str,
     db: DBSession,
+    platform: PlatformDep,
     limit: int = Query(default=8, ge=1, le=24),
 ):
-    return await list_related_series(db, slug=slug, limit=limit)
+    return await list_related_series(db, platform=platform, slug=slug, limit=limit)
 
 
 @router.get("/{slug}", response_model=SeriesRead)
-async def get_series(slug: str, db: DBSession, current_user: OptionalUser):
-    return await get_series_detail(db, slug=slug, current_user=current_user)
+async def get_series(slug: str, db: DBSession, platform: PlatformDep, current_user: OptionalUser):
+    return await get_series_detail(
+        db, platform=platform, slug=slug, current_user=current_user
+    )
 
 
 @router.post("/", response_model=SeriesRead, status_code=201)
@@ -258,12 +264,15 @@ async def delete_series(slug: str, db: DBSession, _: AdminUser):
 async def list_episodes(
     slug: str,
     db: DBSession,
+    platform: PlatformDep,
     request: Request,
     current_user: OptionalUser,
     pagination: PaginationDep,
 ):
     """Published episodes for a series (paginated, ordered by season/episode)."""
-    series = await get_series_or_404(db, slug, published_only=True, app=REELTIME)
+    series = await get_series_or_404(
+        db, slug, published_only=True, app=REELTIME, platform=platform
+    )
 
     is_admin = current_user is not None and current_user.role == ROLE_ADMIN
     entitled = False
@@ -279,6 +288,7 @@ async def list_episodes(
     return await list_series_episodes(
         db,
         series,
+        platform=platform,
         entitled=entitled,
         is_admin=is_admin,
         page=pagination.page,

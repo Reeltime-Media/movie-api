@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.apps import REELTIME
+from app.core.platforms import Platform, platforms_contain
 from app.models.coming_soon_item import ComingSoonItem
 from app.models.content import Content
 from app.schemas.coming_soon import COMING_SOON_MAX, ComingSoonItemRead
@@ -18,7 +19,9 @@ async def is_coming_soon(db: AsyncSession, content_id: UUID) -> bool:
     return result.scalar_one_or_none() is not None
 
 
-async def resolve_coming_soon_movies(db: AsyncSession) -> list[Content]:
+async def resolve_coming_soon_movies(
+    db: AsyncSession, *, platform: Platform | None = None
+) -> list[Content]:
     """Movies on the Coming Soon rail (published or not), poster required."""
     from app.catalog.columns import content_list_load_options
 
@@ -31,6 +34,11 @@ async def resolve_coming_soon_movies(db: AsyncSession) -> list[Content]:
             Content.app == REELTIME,
             Content.poster_key.is_not(None),
             Content.poster_key != "",
+            *(
+                [platforms_contain(Content.platforms, platform)]
+                if platform is not None
+                else []
+            ),
         )
         .order_by(ComingSoonItem.sort_order.asc(), ComingSoonItem.created_at.desc())
         .limit(COMING_SOON_MAX)

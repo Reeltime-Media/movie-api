@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.platforms import Platform
 from app.models.content import Content
 from app.models.purchase import Purchase
 from app.models.series_purchase import SeriesPurchase
@@ -23,6 +24,7 @@ async def get_published_content_or_404(
     content_id: UUID,
     *,
     user: User | None = None,
+    platform: Platform | None = None,
 ) -> Content:
     result = await db.execute(select(Content).where(Content.id == content_id))
     content = result.scalar_one_or_none()
@@ -31,6 +33,12 @@ async def get_published_content_or_404(
     if user and user.role == ROLE_ADMIN:
         return content
     if not content.is_published:
+        raise NotFoundError("Content not found")
+    if (
+        platform is not None
+        and content.app == REELTIME
+        and platform not in (content.platforms or [])
+    ):
         raise NotFoundError("Content not found")
     return content
 

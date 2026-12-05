@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.core.guest import get_guest_id
+from app.core.platforms import PlatformDep
 from app.core.security import create_playback_token, verify_playback_token
 from app.dependencies import DBSession, OptionalUser
 from app.models.content import Content
@@ -53,11 +54,20 @@ async def _content_or_404(db, content_id: uuid.UUID) -> Content:
 
 @router.get("/{content_id}/authorize")
 async def authorize_playback(
-    content_id: uuid.UUID, db: DBSession, request: Request, user: OptionalUser
+    content_id: uuid.UUID,
+    db: DBSession,
+    platform: PlatformDep,
+    request: Request,
+    user: OptionalUser,
 ):
     """Verify entitlement (logged-in user or anonymous guest_id cookie) and
     hand back a tokenized master playlist URL."""
-    content = await get_published_content_or_404(db, content_id, user=user)
+    content = await get_published_content_or_404(
+        db,
+        content_id,
+        user=user,
+        platform=platform,
+    )
     guest_id = None if user else get_guest_id(request)
     # Resolve Free-today once — both entitlement checks below reuse it.
     free_today_flag: bool | None = None

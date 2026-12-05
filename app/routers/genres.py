@@ -3,22 +3,29 @@ import uuid
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
+from app.core.platforms import PlatformDep, platforms_contain
 from app.dependencies import AdminUser, DBSession
 from app.models.genre import Genre
 from app.schemas.genre import GenreCreate, GenreRead
-from app.services.response_cache import cache_delete, cache_get_or_set
+from app.services.response_cache import cache_delete_prefix, cache_get_or_set
 
 router = APIRouter(prefix="/genres", tags=["genres"])
 
 
 @router.get("", response_model=list[GenreRead])
 @router.get("/", response_model=list[GenreRead])
-async def list_genres(db: DBSession):
+async def list_genres(db: DBSession, platform: PlatformDep):
+    cache_key = f"genres:platform={platform}"
+
     async def _load():
-        result = await db.execute(select(Genre).order_by(Genre.name))
+        result = await db.execute(
+            select(Genre)
+            .where(platforms_contain(Genre.platforms, platform))
+            .order_by(Genre.name)
+        )
         return [GenreRead.model_validate(g) for g in result.scalars().all()]
 
-    return await cache_get_or_set("genres", _load)
+    return await cache_get_or_set(cache_key, _load)
 
 
 @router.post("/", response_model=GenreRead, status_code=201)
@@ -31,7 +38,7 @@ async def create_genre(body: GenreCreate, _admin: AdminUser, db: DBSession):
     db.add(genre)
     await db.commit()
     await db.refresh(genre)
-    await cache_delete("genres")
+    await cache_delete_prefix("genres:")
     return genre
 
 
@@ -43,4 +50,4 @@ async def delete_genre(genre_id: uuid.UUID, _admin: AdminUser, db: DBSession):
         raise HTTPException(status_code=404, detail="Genre not found")
     await db.delete(genre)
     await db.commit()
-    await cache_delete("genres")
+    await cache_delete_prefix("genres:")
