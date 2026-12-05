@@ -23,6 +23,12 @@ class Series(Base):
     title_km: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     genres: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
+    platforms: Mapped[list[str]] = mapped_column(
+        ARRAY(Text),
+        nullable=False,
+        default=lambda: ["mobile", "tv", "web"],
+        server_default="{mobile,tv,web}",
+    )
     release_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 1), nullable=True)
     poster_key: Mapped[str | None] = mapped_column(Text, nullable=True)

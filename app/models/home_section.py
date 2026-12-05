@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -16,6 +16,12 @@ class HomeSection(Base):
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     genre_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    platforms: Mapped[list[str]] = mapped_column(
+        ARRAY(Text),
+        nullable=False,
+        default=lambda: ["mobile", "tv", "web"],
+        server_default="{mobile,tv,web}",
+    )
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # Admin's choice for this rail; NULL keeps the default from SECTION_CAPS.
     item_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
