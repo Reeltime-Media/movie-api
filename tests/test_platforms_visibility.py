@@ -321,9 +321,11 @@ def test_coming_soon_respects_platform():
     assert [m.slug for m in mobile] == ["mobile-only"]
 
 
-def test_free_today_missing_platform_returns_400(monkeypatch):
+def test_free_today_missing_platform_allows_legacy(monkeypatch):
+    seen: list[str | None] = []
+
     async def fake_resolve(_db, *, platform, **_kwargs):
-        assert platform == "web"
+        seen.append(platform)
         return []
 
     async def cache_get_or_set(_key, loader):
@@ -341,8 +343,10 @@ def test_free_today_missing_platform_returns_400(monkeypatch):
     app.dependency_overrides[get_db] = override_db
     client = TestClient(app, raise_server_exceptions=False)
 
-    assert client.get("/free-today/").status_code == 400
+    assert client.get("/free-today/").status_code == 200
+    assert seen[-1] is None
     assert client.get("/free-today/", headers={"X-Client-Platform": "web"}).status_code == 200
+    assert seen[-1] == "web"
 
 
 def test_series_detail_404_when_not_on_platform():
@@ -415,7 +419,7 @@ def test_admin_home_invalidate_uses_cache_prefix(monkeypatch):
     assert "hero:home" in deleted
 
 
-def test_missing_platform_returns_400():
+def test_missing_platform_is_legacy_none():
     app = FastAPI()
 
     @app.get("/catalog-probe")
@@ -425,7 +429,11 @@ def test_missing_platform_returns_400():
     client = TestClient(app, raise_server_exceptions=False)
 
     missing = client.get("/catalog-probe")
-    assert missing.status_code == 400
+    assert missing.status_code == 200
+    assert missing.json()["platform"] is None
+
+    bad = client.get("/catalog-probe", headers={"X-Client-Platform": "desktop"})
+    assert bad.status_code == 400
 
     via_header = client.get("/catalog-probe", headers={"X-Client-Platform": "web"})
     assert via_header.status_code == 200

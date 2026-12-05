@@ -22,7 +22,7 @@ async def list_hero_featured(
     # TV5's banner is served by /tv5/hero; Reeltime never shows TV5 slides.
     if app_for_placement(placement) != REELTIME:
         return []
-    cache_key = f"hero:{placement}:platform={platform}"
+    cache_key = f"hero:{placement}:platform={platform or 'legacy'}"
     return await cache_get_or_set(
         cache_key,
         lambda: resolve_hero_slides(db, placement=placement, platform=platform),

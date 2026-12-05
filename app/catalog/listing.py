@@ -102,7 +102,7 @@ async def list_published_series(
 async def list_related_series(
     db: AsyncSession,
     *,
-    platform: Platform,
+    platform: Platform | None = None,
     slug: str,
     limit: int = 8,
 ) -> list[SeriesListItemRead]:
@@ -185,7 +185,7 @@ async def list_published_movies(
 async def list_related_movies(
     db: AsyncSession,
     *,
-    platform: Platform,
+    platform: Platform | None = None,
     slug: str,
     limit: int = 8,
 ) -> list[ContentListItemRead]:
@@ -194,8 +194,8 @@ async def list_related_movies(
         Content.type == "single",
         Content.app == REELTIME,
         Content.is_published.is_(True),
-        platforms_contain(Content.platforms, platform),
     )
+    stmt = _apply_platform(stmt, Content, platform)
     result = await db.execute(stmt)
     movie = result.scalar_one_or_none()
     if not movie:

@@ -14,7 +14,7 @@ router = APIRouter(prefix="/coming-soon", tags=["coming-soon"])
 @router.get("", response_model=list[ContentListItemRead])
 @router.get("/", response_model=list[ContentListItemRead])
 async def list_coming_soon(db: DBSession, platform: PlatformDep):
-    cache_key = f"coming-soon:platform={platform}"
+    cache_key = f"coming-soon:platform={platform or 'legacy'}"
 
     async def _load():
         movies = await resolve_coming_soon_movies(db, platform=platform)

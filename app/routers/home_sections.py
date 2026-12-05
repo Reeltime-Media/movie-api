@@ -14,7 +14,7 @@ router = APIRouter(prefix="/home/sections", tags=["home-sections"])
 @router.get("", response_model=list[HomeSectionPublicRead])
 @router.get("/", response_model=list[HomeSectionPublicRead])
 async def list_home_sections(db: DBSession, platform: PlatformDep):
-    cache_key = f"home-sections:platform={platform}"
+    cache_key = f"home-sections:platform={platform or 'legacy'}"
 
     async def _load():
         return await resolve_public_sections(db, platform=platform)

@@ -15,12 +15,13 @@ router = APIRouter(prefix="/genres", tags=["genres"])
 @router.get("", response_model=list[GenreRead])
 @router.get("/", response_model=list[GenreRead])
 async def list_genres(db: DBSession, platform: PlatformDep):
-    cache_key = f"genres:platform={platform}"
+    cache_key = f"genres:platform={platform or 'legacy'}"
 
     async def _load():
-        result = await db.execute(
-            select(Genre).where(platforms_contain(Genre.platforms, platform)).order_by(Genre.name)
-        )
+        stmt = select(Genre).order_by(Genre.name)
+        if platform is not None:
+            stmt = stmt.where(platforms_contain(Genre.platforms, platform))
+        result = await db.execute(stmt)
         return [GenreRead.model_validate(g) for g in result.scalars().all()]
 
     return await cache_get_or_set(cache_key, _load)

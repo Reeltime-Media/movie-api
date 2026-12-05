@@ -12,24 +12,33 @@ from app.models.content import Content
 from app.models.series import Series
 
 
+def _movie_platform_filters(platform: Platform | None):
+    return [platforms_contain(Content.platforms, platform)] if platform is not None else []
+
+
+def _series_platform_filters(platform: Platform | None):
+    return [platforms_contain(Series.platforms, platform)] if platform is not None else []
+
+
 async def related_movies(
     db: AsyncSession,
     *,
     movie: Content,
-    platform: Platform,
+    platform: Platform | None = None,
     limit: int = 8,
 ) -> list[Content]:
     genres = [g for g in (movie.genres or []) if g]
+    base = [
+        Content.type == "single",
+        Content.app == REELTIME,
+        Content.is_published.is_(True),
+        Content.id != movie.id,
+        *_movie_platform_filters(platform),
+    ]
     stmt = (
         select(Content)
         .options(content_list_load_options())
-        .where(
-            Content.type == "single",
-            Content.app == REELTIME,
-            Content.is_published.is_(True),
-            Content.id != movie.id,
-            platforms_contain(Content.platforms, platform),
-        )
+        .where(*base)
         .order_by(Content.created_at.desc())
         .limit(limit)
     )
@@ -37,14 +46,7 @@ async def related_movies(
         stmt = (
             select(Content)
             .options(content_list_load_options())
-            .where(
-                Content.type == "single",
-                Content.app == REELTIME,
-                Content.is_published.is_(True),
-                Content.id != movie.id,
-                Content.genres.overlap(genres),
-                platforms_contain(Content.platforms, platform),
-            )
+            .where(*base, Content.genres.overlap(genres))
             .order_by(Content.created_at.desc())
             .limit(limit)
         )
@@ -63,7 +65,7 @@ async def related_movies(
             Content.app == REELTIME,
             Content.is_published.is_(True),
             Content.id.not_in(existing_ids),
-            platforms_contain(Content.platforms, platform),
+            *_movie_platform_filters(platform),
         )
         .order_by(Content.created_at.desc())
         .limit(limit - len(items))
@@ -75,19 +77,20 @@ async def related_series(
     db: AsyncSession,
     *,
     series: Series,
-    platform: Platform,
+    platform: Platform | None = None,
     limit: int = 8,
 ) -> list[Series]:
     genres = [g for g in (series.genres or []) if g]
+    base = [
+        Series.is_published.is_(True),
+        Series.app == REELTIME,
+        Series.id != series.id,
+        *_series_platform_filters(platform),
+    ]
     stmt = (
         select(Series)
         .options(series_list_load_options())
-        .where(
-            Series.is_published.is_(True),
-            Series.app == REELTIME,
-            Series.id != series.id,
-            platforms_contain(Series.platforms, platform),
-        )
+        .where(*base)
         .order_by(Series.created_at.desc())
         .limit(limit)
     )
@@ -95,13 +98,7 @@ async def related_series(
         stmt = (
             select(Series)
             .options(series_list_load_options())
-            .where(
-                Series.is_published.is_(True),
-                Series.app == REELTIME,
-                Series.id != series.id,
-                Series.genres.overlap(genres),
-                platforms_contain(Series.platforms, platform),
-            )
+            .where(*base, Series.genres.overlap(genres))
             .order_by(Series.created_at.desc())
             .limit(limit)
         )
@@ -119,7 +116,7 @@ async def related_series(
             Series.is_published.is_(True),
             Series.app == REELTIME,
             Series.id.not_in(existing_ids),
-            platforms_contain(Series.platforms, platform),
+            *_series_platform_filters(platform),
         )
         .order_by(Series.created_at.desc())
         .limit(limit - len(items))

@@ -14,7 +14,7 @@ router = APIRouter(prefix="/genre-rails", tags=["genre-rails"])
 @router.get("", response_model=list[GenreRailRead])
 @router.get("/", response_model=list[GenreRailRead])
 async def list_genre_rails(db: DBSession, platform: PlatformDep):
-    cache_key = f"genre-rails:platform={platform}"
+    cache_key = f"genre-rails:platform={platform or 'legacy'}"
 
     async def _load():
         return await resolve_genre_rails(db, platform=platform)

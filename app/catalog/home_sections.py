@@ -281,7 +281,7 @@ async def free_today_content_ids_from_sections(db: AsyncSession) -> set[UUID]:
 
 
 async def resolve_public_sections(
-    db: AsyncSession, *, platform: Platform
+    db: AsyncSession, *, platform: Platform | None = None
 ) -> list[HomeSectionPublicRead]:
     result = await db.execute(
         select(HomeSection)
@@ -316,31 +316,31 @@ async def resolve_public_sections(
     if movie_ids:
         from app.catalog.columns import content_list_load_options
 
+        movie_filters = [
+            Content.id.in_(movie_ids),
+            Content.type == "single",
+            Content.app == REELTIME,
+            Content.is_published.is_(True),
+        ]
+        if platform is not None:
+            movie_filters.append(platforms_contain(Content.platforms, platform))
         movies_result = await db.execute(
-            select(Content)
-            .options(content_list_load_options())
-            .where(
-                Content.id.in_(movie_ids),
-                Content.type == "single",
-                Content.app == REELTIME,
-                Content.is_published.is_(True),
-                platforms_contain(Content.platforms, platform),
-            )
+            select(Content).options(content_list_load_options()).where(*movie_filters)
         )
         movies_by_id = {m.id: m for m in movies_result.scalars().all()}
 
     if series_ids:
         from app.catalog.columns import series_list_load_options
 
+        series_filters = [
+            Series.id.in_(series_ids),
+            Series.is_published.is_(True),
+            Series.app == REELTIME,
+        ]
+        if platform is not None:
+            series_filters.append(platforms_contain(Series.platforms, platform))
         series_result = await db.execute(
-            select(Series)
-            .options(series_list_load_options())
-            .where(
-                Series.id.in_(series_ids),
-                Series.is_published.is_(True),
-                Series.app == REELTIME,
-                platforms_contain(Series.platforms, platform),
-            )
+            select(Series).options(series_list_load_options()).where(*series_filters)
         )
         series_by_id = {s.id: s for s in series_result.scalars().all()}
 
@@ -361,7 +361,7 @@ async def resolve_public_sections(
 
     public: list[HomeSectionPublicRead] = []
     for section in sections:
-        if platform not in (section.platforms or []):
+        if platform is not None and platform not in (section.platforms or []):
             continue
         cap = effective_item_limit(section.type, section.item_limit)
         rows = items_by_section.get(section.id, [])

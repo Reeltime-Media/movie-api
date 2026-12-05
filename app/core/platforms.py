@@ -40,11 +40,19 @@ def platforms_contain(column, platform: str) -> ColumnElement[bool]:
 def resolve_platform(
     platform: str | None = Query(None, description="web | mobile | tv"),
     x_client_platform: str | None = Header(None, alias="X-Client-Platform"),
-) -> Platform:
+) -> Platform | None:
+    """Optional client surface.
+
+    Missing platform keeps legacy unfiltered catalog behavior (store apps
+    that have not shipped X-Client-Platform yet). Invalid values still 400.
+    When set, list/detail filter by platforms containment.
+    """
     raw = (platform or x_client_platform or "").strip().lower()
+    if not raw:
+        return None
     if raw not in ALLOWED:
         raise HTTPException(status_code=400, detail="platform must be web, mobile, or tv")
     return cast(Platform, raw)
 
 
-PlatformDep = Annotated[Platform, Depends(resolve_platform)]
+PlatformDep = Annotated[Platform | None, Depends(resolve_platform)]

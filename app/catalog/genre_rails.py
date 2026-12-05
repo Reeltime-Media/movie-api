@@ -65,7 +65,9 @@ async def validate_genre_rail_add(db: AsyncSession, genre_name: str, content_id:
     return genre
 
 
-async def resolve_genre_rails(db: AsyncSession, *, platform: Platform) -> list[GenreRailRead]:
+async def resolve_genre_rails(
+    db: AsyncSession, *, platform: Platform | None = None
+) -> list[GenreRailRead]:
     """Published movies grouped by genre, each rail in admin sort order."""
     from app.catalog.columns import content_list_load_options
 
@@ -81,16 +83,16 @@ async def resolve_genre_rails(db: AsyncSession, *, platform: Platform) -> list[G
         return []
 
     content_ids = list({item.content_id for item in items})
+    movie_filters = [
+        Content.id.in_(content_ids),
+        Content.type == "single",
+        Content.app == REELTIME,
+        Content.is_published.is_(True),
+    ]
+    if platform is not None:
+        movie_filters.append(platforms_contain(Content.platforms, platform))
     movies_result = await db.execute(
-        select(Content)
-        .options(content_list_load_options())
-        .where(
-            Content.id.in_(content_ids),
-            Content.type == "single",
-            Content.app == REELTIME,
-            Content.is_published.is_(True),
-            platforms_contain(Content.platforms, platform),
-        )
+        select(Content).options(content_list_load_options()).where(*movie_filters)
     )
     movies_by_id = {movie.id: movie for movie in movies_result.scalars().all()}
 
