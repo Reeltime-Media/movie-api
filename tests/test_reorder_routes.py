@@ -76,8 +76,10 @@ def client_for(monkeypatch):
             "items": [],
         }
 
-    for module in (home_sections, hero_featured, promotions):
+    for module in (home_sections, promotions):
         monkeypatch.setattr(module, "cache_delete", fake_cache_delete)
+        monkeypatch.setattr(module, "cache_delete_prefix", fake_cache_delete)
+    monkeypatch.setattr(hero_featured, "cache_delete_prefix", fake_cache_delete)
     for module in (movies, podcasts, tv_channels):
         monkeypatch.setattr(module, "cache_delete_prefix", fake_cache_delete)
     monkeypatch.setattr(admin_helpers, "cache_delete_prefix", fake_cache_delete)
