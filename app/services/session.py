@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.core.apps import ROLE_ADMIN
 from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.security import create_access_token, decode_expired_access_token
 from app.models.session import Session
@@ -79,15 +80,18 @@ async def create_session(db: AsyncSession, user_id: uuid.UUID, user_agent: str |
     same transaction as the session insert.
     """
     locked = await db.execute(select(User).where(User.id == user_id).with_for_update())
-    if locked.scalar_one_or_none() is None:
+    user = locked.scalar_one_or_none()
+    if user is None:
         raise NotFoundError("User not found")
 
-    active_count = await _count_active_sessions(db, user_id)
-    if active_count >= settings.max_active_sessions_per_user:
-        raise ForbiddenError(
-            f"You're signed in on {settings.max_active_sessions_per_user} devices already. "
-            "Log out from another device to continue."
-        )
+    # Admins share one account across web/admin/TV/dev — no device cap.
+    if user.role != ROLE_ADMIN:
+        active_count = await _count_active_sessions(db, user_id)
+        if active_count >= settings.max_active_sessions_per_user:
+            raise ForbiddenError(
+                f"You're signed in on {settings.max_active_sessions_per_user} devices already. "
+                "Log out from another device to continue."
+            )
 
     expires_at = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
     session = Session(
@@ -202,7 +206,8 @@ async def refresh_session(db: AsyncSession, token: str) -> str:
     if not user or not user.is_active:
         raise UnauthorizedError("User not found or inactive")
     if (
-        session.expires_at <= now
+        user.role != ROLE_ADMIN
+        and session.expires_at <= now
         and await _count_active_sessions(db, user_id) >= settings.max_active_sessions_per_user
     ):
         raise UnauthorizedError("Session has expired. Please log in again.")

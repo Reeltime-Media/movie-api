@@ -279,6 +279,17 @@ def test_lapsed_session_cannot_take_a_device_slot_that_is_already_full():
         asyncio.run(refresh_session(db, _token(user_id=user.id, session_id=session.id)))
 
 
+def test_lapsed_admin_session_can_refresh_past_device_limit():
+    user, session = _pair()
+    user.role = "admin"
+    limit = session_service.settings.max_active_sessions_per_user
+    db = _Db(session=session, user=user, active_count=limit)
+
+    fresh = asyncio.run(refresh_session(db, _token(user_id=user.id, session_id=session.id)))
+
+    assert decode_access_token(fresh)["sid"] == str(session.id)
+
+
 def test_live_session_at_the_device_limit_can_still_refresh():
     user, session = _pair(session_expires_in=timedelta(minutes=5))
     limit = session_service.settings.max_active_sessions_per_user

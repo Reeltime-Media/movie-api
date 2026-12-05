@@ -131,6 +131,22 @@ def test_create_session_enforces_device_limit(monkeypatch):
     assert db.committed is False
 
 
+def test_create_session_skips_device_limit_for_admin(monkeypatch):
+    monkeypatch.setattr(session_service.settings, "max_active_sessions_per_user", 2)
+    user = User(
+        id=uuid.uuid4(),
+        email="admin@example.com",
+        role="admin",
+        is_active=True,
+    )
+    db = _RecordingDb(user=user, active_count=10)
+
+    session = asyncio.run(session_service.create_session(db, user.id, None))
+
+    assert isinstance(session, Session)
+    assert db.committed is False
+
+
 @pytest.mark.asyncio
 async def test_reset_password_locks_token_and_revokes_sessions(monkeypatch):
     user = User(
