@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.apps import REELTIME, TV5, AppName
 from app.core.money import validate_usd_price
+from app.core.platforms import Platform
 from app.schemas.match import MatchDetailsWrite
 
 
@@ -140,6 +141,7 @@ class AdminMovieCreate(BaseModel):
     price_usd: Decimal = Decimal("0")
     trailer_url: str | None = None
     sort_order: int = 0
+    platforms: list[Platform] | None = None
 
     @field_validator("title")
     @classmethod

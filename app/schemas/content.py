@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.money import validate_usd_price
+from app.core.platforms import Platform
 from app.schemas._validators import empty_to_none
 from app.schemas.match import MatchDetailsRead, MatchDetailsWrite
 
@@ -31,6 +32,7 @@ class ContentUpdate(BaseModel):
     sort_order: int | None = None
     # TV5 Kun Khmer matches only; ignored for other titles.
     match: MatchDetailsWrite | None = None
+    platforms: list[Platform] | None = None
 
     @field_validator("title_km")
     @classmethod
@@ -81,6 +83,7 @@ class ContentRead(BaseModel):
     # True while the movie is in the admin-curated "Free movies today" list.
     is_free_today: bool = False
     transcode_status: str
+    platforms: list[Platform] = ["mobile", "tv", "web"]
     match: MatchDetailsRead | None = None
     created_at: datetime
     updated_at: datetime

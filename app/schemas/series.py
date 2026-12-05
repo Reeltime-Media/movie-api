@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, computed_field, field_validator
 from app.billing.constants import SERIES_UNLOCK_PRICE_USD
 from app.core.apps import REELTIME, AppName
 from app.core.money import validate_usd_price
+from app.core.platforms import Platform
 from app.schemas._validators import empty_to_none
 from app.schemas.upload import MultipartPart, MultipartPartUrl, MultipartUploadAbort
 
@@ -27,6 +28,7 @@ class SeriesUpdate(BaseModel):
     trailer_url: str | None = None
     poster_key: str | None = None  # set after uploading poster via /poster/start
     banner_key: str | None = None  # set after uploading banner via /banner/start
+    platforms: list[Platform] | None = None
 
     @field_validator("title_km")
     @classmethod
@@ -60,6 +62,7 @@ class SeriesRead(BaseModel):
     publish_at: datetime | None = None
     is_short_movie: bool
     sort_order: int = 0
+    platforms: list[Platform] = ["mobile", "tv", "web"]
     created_at: datetime
     updated_at: datetime
 
@@ -110,6 +113,7 @@ class CreateSeriesBody(BaseModel):
     status: str = "draft"
     publish_at: datetime | None = None
     sort_order: int = 0
+    platforms: list[Platform] | None = None
 
     @field_validator("title_km")
     @classmethod

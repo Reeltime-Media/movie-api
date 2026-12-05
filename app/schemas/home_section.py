@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.platforms import Platform
 from app.schemas.channel import TVChannelPublicRead
 from app.schemas.content import ContentListItemRead
 from app.schemas.hero_featured import HeroFeaturedSlideRead
@@ -116,6 +117,7 @@ class HomeSectionCreate(BaseModel):
     genre_name: str | None = Field(default=None, max_length=80)
     is_visible: bool = True
     sort_order: int = 0
+    platforms: list[Platform] | None = None
 
     @model_validator(mode="after")
     def check_type_fields(self) -> "HomeSectionCreate":
@@ -135,6 +137,7 @@ class HomeSectionUpdate(BaseModel):
     sort_order: int | None = None
     # Sending null puts the section back on its default.
     item_limit: int | None = Field(default=None, ge=1, le=MAX_SECTION_ITEM_LIMIT)
+    platforms: list[Platform] | None = None
 
 
 class HomeSectionReorder(BaseModel):
@@ -182,6 +185,7 @@ class HomeSectionAdminRead(BaseModel):
     item_count: int = 0
     items: list[HomeSectionItemRead] = []
     item_limit: int | None = None
+    platforms: list[Platform] = ["mobile", "tv", "web"]
     default_item_limit: int | None = None
     max_item_limit: int | None = None
     auto_filled: bool = False

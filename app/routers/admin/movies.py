@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.core.apps import REELTIME, TV5, AppName
+from app.core.platforms import admin_platforms
 from app.core.exceptions import NotFoundError
 from app.dependencies import AdminUser, DBSession
 from app.models.content import Content
@@ -70,6 +71,7 @@ async def create_admin_movie_draft(data: AdminMovieCreate, db: DBSession, _: Adm
         title_km=data.title_km,
         description=data.description,
         genres=data.genres,
+        platforms=admin_platforms(data.platforms),
         region=data.region,
         release_year=data.release_year,
         rating=data.rating,
@@ -166,6 +168,8 @@ async def update_admin_movie(
 
     updates = data.model_dump(exclude_unset=True)
     updates.pop("match", None)
+    if "platforms" in data.model_fields_set:
+        movie.platforms = admin_platforms(updates.pop("platforms"))
     runtime_minutes = updates.pop("runtime_minutes", None)
     status = updates.pop("status", None)
     publish_at_set = "publish_at" in updates

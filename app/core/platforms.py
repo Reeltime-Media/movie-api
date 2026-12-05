@@ -23,6 +23,14 @@ def normalize_platforms(values: Sequence[str] | None) -> list[Platform]:
     return cleaned  # type: ignore[return-value]
 
 
+def admin_platforms(values: Sequence[str] | None) -> list[Platform]:
+    """Normalize admin create/update payload; invalid values become HTTP 422."""
+    try:
+        return normalize_platforms(values)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def platforms_contain(column, platform: str) -> ColumnElement[bool]:
     """PostgreSQL ARRAY contains single-element array (platform ∈ column)."""
     return column.contains([platform])

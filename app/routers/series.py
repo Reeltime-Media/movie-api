@@ -36,7 +36,7 @@ from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.content_status import validate_content_status
 from app.core.exceptions import NotFoundError
 from app.core.guest import get_guest_id
-from app.core.platforms import PlatformDep
+from app.core.platforms import PlatformDep, admin_platforms
 from app.dependencies import AdminUser, DBSession, OptionalUser
 from app.models.content import Content
 from app.models.series import Series
@@ -159,6 +159,7 @@ async def create_series(data: CreateSeriesBody, db: DBSession, _: AdminUser):
         title_km=data.title_km,
         description=data.description,
         genres=data.genres,
+        platforms=admin_platforms(data.platforms),
         release_year=data.release_year,
         rating=data.rating,
         monthly_price_usd=data.monthly_price_usd,
@@ -209,6 +210,8 @@ async def start_series_banner_upload(
 async def update_series(slug: str, data: SeriesUpdate, db: DBSession, _: AdminUser):
     series = await get_series_or_404(db, slug)
     updates = data.model_dump(exclude_unset=True)
+    if "platforms" in data.model_fields_set:
+        series.platforms = admin_platforms(updates.pop("platforms"))
     if updates.get("monthly_price_usd") is None:
         updates.pop("monthly_price_usd", None)
     status = updates.pop("status", None)

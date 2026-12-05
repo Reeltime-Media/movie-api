@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.core.exceptions import ConflictError, NotFoundError
+from app.core.platforms import admin_platforms
 from app.dependencies import AdminUser, DBSession
 from app.models.home_section import HomeSection, HomeSectionItem
 from app.schemas.home_section import (
@@ -64,6 +65,7 @@ async def admin_create_home_section(
         genre_name=genre_name,
         is_visible=data.is_visible,
         sort_order=data.sort_order,
+        platforms=admin_platforms(data.platforms),
     )
     db.add(section)
     await db.commit()
@@ -171,6 +173,8 @@ async def admin_update_home_section(
         section.is_visible = data.is_visible
     if data.sort_order is not None:
         section.sort_order = data.sort_order
+    if "platforms" in data.model_fields_set:
+        section.platforms = admin_platforms(data.platforms)
     if "item_limit" in data.model_fields_set:
         try:
             await validate_item_limit(db, section, data.item_limit)
