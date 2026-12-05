@@ -82,9 +82,7 @@ async def resolve_hero_slides(
         if filter_by_platform:
             movie_filters.append(platforms_contain(Content.platforms, platform))
         result = await db.execute(
-            select(Content)
-            .options(content_list_load_options())
-            .where(*movie_filters)
+            select(Content).options(content_list_load_options()).where(*movie_filters)
         )
         movies_by_id = {row.id: row for row in result.scalars().all()}
 
@@ -99,9 +97,7 @@ async def resolve_hero_slides(
         if filter_by_platform:
             series_filters.append(platforms_contain(Series.platforms, platform))
         result = await db.execute(
-            select(Series)
-            .options(series_hero_load_options())
-            .where(*series_filters)
+            select(Series).options(series_hero_load_options()).where(*series_filters)
         )
         series_by_id = {row.id: row for row in result.scalars().all()}
 

@@ -22,9 +22,9 @@ from sqlalchemy import select
 from app.catalog.content_slug import unique_content_slug
 from app.catalog.listing import get_movie_detail, list_published_movies, list_related_movies
 from app.core.content_status import validate_content_status
-from app.core.platforms import PlatformDep
 from app.core.exceptions import NotFoundError
 from app.core.guest import get_guest_id
+from app.core.platforms import PlatformDep
 from app.dependencies import AdminUser, DBSession, OptionalUser
 from app.models.content import Content
 from app.models.transcode_job import TranscodeJob

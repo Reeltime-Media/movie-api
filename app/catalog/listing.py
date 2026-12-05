@@ -106,9 +106,7 @@ async def list_related_series(
     slug: str,
     limit: int = 8,
 ) -> list[SeriesListItemRead]:
-    series = await get_series_or_404(
-        db, slug, published_only=True, app=REELTIME, platform=platform
-    )
+    series = await get_series_or_404(db, slug, published_only=True, app=REELTIME, platform=platform)
     items = await related_series(db, series=series, platform=platform, limit=limit)
     ids = [item.id for item in items]
     counts = await free_episode_counts_by_series(db, ids)

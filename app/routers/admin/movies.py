@@ -6,8 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.core.apps import REELTIME, TV5, AppName
-from app.core.platforms import admin_platforms
 from app.core.exceptions import NotFoundError
+from app.core.platforms import admin_platforms
 from app.dependencies import AdminUser, DBSession
 from app.models.content import Content
 from app.models.match_details import MatchDetails
@@ -32,7 +32,7 @@ from app.services.content_publish import apply_movie_publish_state, ensure_movie
 from app.services.content_slug import unique_content_slug
 from app.services.image_process import optimize_r2_image
 from app.services.pagination import paginate_query
-from app.services.response_cache import cache_delete, cache_delete_prefix
+from app.services.response_cache import cache_delete_prefix
 from app.services.runtime import apply_runtime_minutes
 
 router = APIRouter()

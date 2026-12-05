@@ -138,9 +138,7 @@ async def get_related_series(
 
 @router.get("/{slug}", response_model=SeriesRead)
 async def get_series(slug: str, db: DBSession, platform: PlatformDep, current_user: OptionalUser):
-    return await get_series_detail(
-        db, platform=platform, slug=slug, current_user=current_user
-    )
+    return await get_series_detail(db, platform=platform, slug=slug, current_user=current_user)
 
 
 @router.post("/", response_model=SeriesRead, status_code=201)
@@ -273,9 +271,7 @@ async def list_episodes(
     pagination: PaginationDep,
 ):
     """Published episodes for a series (paginated, ordered by season/episode)."""
-    series = await get_series_or_404(
-        db, slug, published_only=True, app=REELTIME, platform=platform
-    )
+    series = await get_series_or_404(db, slug, published_only=True, app=REELTIME, platform=platform)
 
     is_admin = current_user is not None and current_user.role == ROLE_ADMIN
     entitled = False

@@ -34,11 +34,7 @@ async def resolve_coming_soon_movies(
             Content.app == REELTIME,
             Content.poster_key.is_not(None),
             Content.poster_key != "",
-            *(
-                [platforms_contain(Content.platforms, platform)]
-                if platform is not None
-                else []
-            ),
+            *([platforms_contain(Content.platforms, platform)] if platform is not None else []),
         )
         .order_by(ComingSoonItem.sort_order.asc(), ComingSoonItem.created_at.desc())
         .limit(COMING_SOON_MAX)

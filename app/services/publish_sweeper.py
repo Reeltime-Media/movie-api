@@ -17,7 +17,7 @@ from app.services.content_publish import (
     promote_scheduled_movie_to_published,
 )
 from app.services.distributed_lock import HeldLock, try_acquire
-from app.services.response_cache import cache_delete, cache_delete_prefix
+from app.services.response_cache import cache_delete_prefix
 from app.services.series_publish import (
     promote_scheduled_series_to_published,
     series_is_publishable,

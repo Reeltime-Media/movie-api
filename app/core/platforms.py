@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Annotated, Literal, Sequence
+from collections.abc import Sequence
+from typing import Annotated, Literal
 
 from fastapi import Depends, Header, HTTPException, Query
 from sqlalchemy import ColumnElement

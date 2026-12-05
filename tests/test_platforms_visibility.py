@@ -26,18 +26,17 @@ from decimal import Decimal
 from app.catalog import hero_featured, listing
 from app.catalog.coming_soon import resolve_coming_soon_movies
 from app.catalog.home_sections import resolve_public_sections
-from app.models.hero_featured_item import HeroFeaturedItem
 from app.core.exceptions import NotFoundError
+from app.core.platforms import PlatformDep
 from app.dependencies.db import get_db
 from app.models.content import Content
 from app.models.genre import Genre
+from app.models.hero_featured_item import HeroFeaturedItem
 from app.models.home_section import HomeSection, HomeSectionItem
 from app.models.series import Series
-from app.core.platforms import PlatformDep
 from app.routers import free_today as free_today_router
 from app.routers import genres as genres_router
 from app.routers.admin import home_sections as admin_home_sections
-
 
 _NOW = datetime.now(UTC)
 
@@ -150,9 +149,7 @@ def listing_mocks(monkeypatch):
 
 
 def test_web_only_movie_in_web_list_not_mobile(listing_mocks):
-    web = asyncio.run(
-        listing.list_published_movies(FakeDb(), platform="web", page=1, page_size=50)
-    )
+    web = asyncio.run(listing.list_published_movies(FakeDb(), platform="web", page=1, page_size=50))
     mobile = asyncio.run(
         listing.list_published_movies(FakeDb(), platform="mobile", page=1, page_size=50)
     )
@@ -205,9 +202,7 @@ class HomeSectionsDb:
                 except AssertionError:
                     platform = None
             allowed = [
-                movie
-                for movie in self.movies
-                if platform is None or platform in movie.platforms
+                movie for movie in self.movies if platform is None or platform in movie.platforms
             ]
             return FakeResult(allowed)
         return FakeResult([])
@@ -316,9 +311,7 @@ def test_coming_soon_respects_platform():
             text = str(statement).lower()
             if "from content" in text and "platforms" in text:
                 platform = _platform_from_stmt(statement)
-                return FakeResult(
-                    [m for m in movies if platform in m.platforms]
-                )
+                return FakeResult([m for m in movies if platform in m.platforms])
             return FakeResult([])
 
     web = asyncio.run(resolve_coming_soon_movies(ComingSoonDb(), platform="web"))

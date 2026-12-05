@@ -30,7 +30,7 @@ from app.services.content_publish import ensure_podcast_publishable
 from app.services.content_slug import unique_content_slug
 from app.services.image_process import optimize_r2_image
 from app.services.pagination import paginate_query
-from app.services.response_cache import cache_delete, cache_delete_prefix
+from app.services.response_cache import cache_delete_prefix
 from app.services.runtime import apply_runtime_minutes
 
 router = APIRouter()

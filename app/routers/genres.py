@@ -19,9 +19,7 @@ async def list_genres(db: DBSession, platform: PlatformDep):
 
     async def _load():
         result = await db.execute(
-            select(Genre)
-            .where(platforms_contain(Genre.platforms, platform))
-            .order_by(Genre.name)
+            select(Genre).where(platforms_contain(Genre.platforms, platform)).order_by(Genre.name)
         )
         return [GenreRead.model_validate(g) for g in result.scalars().all()]
 
@@ -55,7 +53,9 @@ async def update_genre(
         raise HTTPException(status_code=404, detail="Genre not found")
 
     if body.name is not None:
-        existing = await db.execute(select(Genre).where(Genre.name == body.name, Genre.id != genre_id))
+        existing = await db.execute(
+            select(Genre).where(Genre.name == body.name, Genre.id != genre_id)
+        )
         if existing.scalar_one_or_none() is not None:
             raise HTTPException(status_code=409, detail="Genre already exists")
         genre.name = body.name

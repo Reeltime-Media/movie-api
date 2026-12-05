@@ -1,7 +1,7 @@
 """Admin CRUD persists catalog platform visibility."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -23,7 +23,7 @@ from app.schemas.genre import GenreCreate, GenreUpdate
 from app.schemas.home_section import HomeSectionCreate, HomeSectionUpdate
 from app.schemas.series import CreateSeriesBody, SeriesUpdate
 
-_NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
+_NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 async def _noop_async(*_args, **_kwargs):
@@ -105,9 +105,7 @@ async def test_create_movie_defaults_all_platforms(monkeypatch):
     monkeypatch.setattr(admin_movies, "_get_movie_with_match", fake_get)
     monkeypatch.setattr(admin_movies, "cache_delete_prefix", _noop_async)
 
-    created = await admin_movies.create_admin_movie_draft(
-        AdminMovieCreate(title="New"), db, None
-    )
+    created = await admin_movies.create_admin_movie_draft(AdminMovieCreate(title="New"), db, None)
     assert db.movie is not None
     assert db.movie.platforms == list(ALL_PLATFORMS)
     assert created.platforms == list(ALL_PLATFORMS)
@@ -146,9 +144,7 @@ async def test_patch_movie_empty_platforms_422(monkeypatch):
     monkeypatch.setattr(admin_movies, "cache_delete_prefix", _noop_async)
 
     with pytest.raises(HTTPException) as exc:
-        await admin_movies.update_admin_movie(
-            movie.id, ContentUpdate(platforms=[]), db, None
-        )
+        await admin_movies.update_admin_movie(movie.id, ContentUpdate(platforms=[]), db, None)
     assert exc.value.status_code == 422
 
 
@@ -235,9 +231,7 @@ async def test_patch_series_empty_platforms_422(monkeypatch):
     monkeypatch.setattr(series_router, "get_series_or_404", fake_get)
 
     with pytest.raises(HTTPException) as exc:
-        await series_router.update_series(
-            "s", SeriesUpdate(platforms=[]), SeriesDb(), None
-        )
+        await series_router.update_series("s", SeriesUpdate(platforms=[]), SeriesDb(), None)
     assert exc.value.status_code == 422
 
 
@@ -396,7 +390,5 @@ async def test_patch_genre_empty_platforms_422(monkeypatch):
     monkeypatch.setattr(genres_router, "cache_delete_prefix", _noop_async)
 
     with pytest.raises(HTTPException) as exc:
-        await genres_router.update_genre(
-            genre.id, GenreUpdate(platforms=[]), None, GenreDb()
-        )
+        await genres_router.update_genre(genre.id, GenreUpdate(platforms=[]), None, GenreDb())
     assert exc.value.status_code == 422
