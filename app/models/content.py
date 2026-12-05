@@ -8,31 +8,28 @@ from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models._constants import SEARCH_VECTOR_SQL
 
 if TYPE_CHECKING:
     from app.models.match_details import MatchDetails
 
 _STATUS = {"draft", "review", "scheduled", "published"}
 
-_SEARCH_VECTOR_SQL = (
-    "to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(title_km, '') || ' ' || "
-    "coalesce(description, ''))"
-)
-
 
 class Content(Base):
     __tablename__ = "content"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    type: Mapped[str] = mapped_column(Text, nullable=False)  # 'single' | 'episode' | 'podcast'
+    type: Mapped[str] = mapped_column(Text, nullable=False, index=True)  # 'single' | 'episode' | 'podcast'
     # 'reeltime' | 'tv5' — see app/core/apps.py.
     app: Mapped[str] = mapped_column(
-        Text, nullable=False, default="reeltime", server_default="reeltime"
+        Text, nullable=False, default="reeltime", server_default="reeltime", index=True
     )
     series_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("series.id", ondelete="CASCADE"),
         nullable=True,
+        index=True,
     )
     season_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     episode_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -54,7 +51,7 @@ class Content(Base):
     price_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     # 'draft' | 'review' | 'scheduled' | 'published'
     status: Mapped[str] = mapped_column(Text, nullable=False, default="draft")
-    is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     # When status=scheduled: UTC go-live time. Cleared once published.
     publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_free: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -62,7 +59,7 @@ class Content(Base):
     transcode_status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
     search_vector: Mapped[str | None] = mapped_column(
         TSVECTOR,
-        Computed(_SEARCH_VECTOR_SQL, persisted=True),
+        Computed(SEARCH_VECTOR_SQL, persisted=True),
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

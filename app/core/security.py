@@ -78,39 +78,46 @@ def decode_expired_access_token(token: str) -> dict:
         raise UnauthorizedError("Could not validate credentials")
 
 
-def create_playback_token(content_id: UUID, expires_in: int) -> str:
-    """Short-lived token scoped to a single content id, minted only after an
-    entitlement check. It gates the HLS playlist endpoints so the user's main
-    access token never appears in playlist bodies or media URLs."""
+def _create_scoped_token(subject: UUID, scope: str, expires_in: int) -> str:
     expire = datetime.now(UTC) + timedelta(seconds=expires_in)
-    payload = {"sub": str(content_id), "scope": "playback", "exp": expire}
+    payload = {"sub": str(subject), "scope": scope, "exp": expire}
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
 
-def verify_playback_token(token: str, content_id: UUID) -> None:
-    """Raise 401/403 unless `token` is a valid playback token for `content_id`."""
+def _verify_scoped_token(token: str, subject: UUID, scope: str, error_msg: str) -> None:
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
     except PyJWTError:
         raise UnauthorizedError("Invalid or expired playback token")
-    if payload.get("scope") != "playback" or payload.get("sub") != str(content_id):
-        raise ForbiddenError("Playback token does not grant access to this content")
+    if payload.get("scope") != scope or payload.get("sub") != str(subject):
+        raise ForbiddenError(error_msg)
+
+
+def create_playback_token(content_id: UUID, expires_in: int) -> str:
+    """Short-lived token scoped to a single content id, minted only after an
+    entitlement check. It gates the HLS playlist endpoints so the user's main
+    access token never appears in playlist bodies or media URLs."""
+    return _create_scoped_token(content_id, "playback", expires_in)
+
+
+def verify_playback_token(token: str, content_id: UUID) -> None:
+    """Raise 401/403 unless `token` is a valid playback token for `content_id`."""
+    _verify_scoped_token(
+        token, content_id, "playback",
+        "Playback token does not grant access to this content",
+    )
 
 
 def create_channel_playback_token(channel_id: UUID, expires_in: int) -> str:
     """Short-lived token scoped to a single TV channel id, minted only after an
     entitlement check. Separate scope from `create_playback_token` so a VOD
     token can never be replayed against a live channel or vice versa."""
-    expire = datetime.now(UTC) + timedelta(seconds=expires_in)
-    payload = {"sub": str(channel_id), "scope": "tv_playback", "exp": expire}
-    return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+    return _create_scoped_token(channel_id, "tv_playback", expires_in)
 
 
 def verify_channel_playback_token(token: str, channel_id: UUID) -> None:
     """Raise 401/403 unless `token` is a valid playback token for `channel_id`."""
-    try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
-    except PyJWTError:
-        raise UnauthorizedError("Invalid or expired playback token")
-    if payload.get("scope") != "tv_playback" or payload.get("sub") != str(channel_id):
-        raise ForbiddenError("Playback token does not grant access to this channel")
+    _verify_scoped_token(
+        token, channel_id, "tv_playback",
+        "Playback token does not grant access to this channel",
+    )

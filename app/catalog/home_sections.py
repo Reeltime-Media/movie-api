@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog._utils import normalize_genre
 from app.core.apps import REELTIME
 from app.models.content import Content
 from app.models.hero_featured_item import HeroFeaturedItem
@@ -27,10 +28,6 @@ from app.schemas.home_section import (
 )
 from app.schemas.promotion_banner import PromotionBannerRead
 from app.schemas.series import SeriesListItemRead
-
-
-def _normalize_genre(name: str) -> str:
-    return " ".join(name.strip().split())
 
 
 async def list_sections_admin(db: AsyncSession) -> list[HomeSectionAdminRead]:
@@ -163,7 +160,7 @@ async def validate_section_create(
 
     normalized_genre: str | None = None
     if section_type == "genre":
-        normalized_genre = _normalize_genre(genre_name or "")
+        normalized_genre = normalize_genre(genre_name or "")
         if not normalized_genre:
             raise ValueError("genre_name is required for genre sections")
         dup = await db.execute(

@@ -54,7 +54,7 @@ class PaymentIntent(Base):
     # Snapshotted at checkout so fulfillment uses the terms the buyer paid for.
     plan_interval_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     amount_usd: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending", index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

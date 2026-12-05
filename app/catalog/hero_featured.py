@@ -1,9 +1,9 @@
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog._utils import utc_now
 from app.core.apps import REELTIME, TV5
 from app.models.content import Content
 from app.models.hero_featured_item import HeroFeaturedItem
@@ -18,9 +18,6 @@ TV5_HOME_PLACEMENT = "tv5_home"
 def app_for_placement(placement: str) -> str:
     return TV5 if placement.startswith("tv5") else REELTIME
 
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 async def reorder_hero_items(db: AsyncSession, ids: list[UUID]) -> set[str]:
@@ -39,7 +36,7 @@ async def list_active_hero_items(
     *,
     placement: str = "home",
 ) -> list[HeroFeaturedItem]:
-    now = _utc_now()
+    now = utc_now()
     stmt = (
         select(HeroFeaturedItem)
         .where(

@@ -21,7 +21,7 @@ from app.schemas.content import AdminContentRead, ContentRead, ContentUpdate, Mo
 from app.schemas.match import MatchDetailsWrite
 from app.schemas.pagination import PaginatedResponse, PaginationDep, build_paginated_response
 from app.services import r2_keys, storage
-from app.services.admin.helpers import purchase_counts_for_content, watch_counts_for_content
+from app.services.admin.helpers import purchase_counts_for_content, reorder_items, watch_counts_for_content
 from app.services.content_delete import delete_content_dependencies
 from app.services.content_publish import apply_movie_publish_state, ensure_movie_publishable
 from app.services.content_slug import unique_content_slug
@@ -93,23 +93,9 @@ async def create_admin_movie_draft(data: AdminMovieCreate, db: DBSession, _: Adm
 
 
 @router.put("/movies/reorder", status_code=204)
-async def reorder_admin_movies(
-    data: MovieReorder,
-    db: DBSession,
-    _: AdminUser,
-):
+async def reorder_admin_movies(data: MovieReorder, db: DBSession, _: AdminUser):
     """Sequentially assign sort_order (0, 1, 2, ...) to the given movie IDs."""
-    if not data.ids:
-        return
-    result = await db.execute(
-        select(Content).where(Content.id.in_(data.ids), Content.type == "single")
-    )
-    by_id = {m.id: m for m in result.scalars().all()}
-    for index, movie_id in enumerate(data.ids):
-        if movie_id in by_id:
-            by_id[movie_id].sort_order = index
-    await db.commit()
-    await cache_delete_prefix("movies:")
+    await reorder_items(db, Content, data.ids, "movies:")
 
 
 @router.get("/movies", response_model=PaginatedResponse[AdminContentRead])
@@ -288,46 +274,33 @@ async def complete_admin_movie_asset_upload(
     if data.source_key:
         if data.source_key != r2_keys.movie_source_key(movie.slug):
             raise HTTPException(status_code=422, detail="source_key does not match movie")
-        source_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.source_key,
-        )
-        if not source_exists:
-            raise HTTPException(
-                status_code=409, detail="Video upload is not available in storage yet"
-            )
+    if data.poster_key:
+        if not r2_keys.is_movie_asset_key(movie.slug, data.poster_key):
+            raise HTTPException(status_code=422, detail="poster_key does not match movie")
+    if data.banner_key:
+        if not r2_keys.is_movie_asset_key(movie.slug, data.banner_key):
+            raise HTTPException(status_code=422, detail="banner_key does not match movie")
 
+    # Check all storage keys in parallel
+    keys_to_check = [k for k in (data.source_key, data.poster_key, data.banner_key) if k]
+    if keys_to_check:
+        existence = await asyncio.gather(
+            *(asyncio.to_thread(storage.object_exists, k) for k in keys_to_check)
+        )
+        labels = [k for k in ("source_key", "poster_key", "banner_key")
+                  if getattr(data, k)]
+        for exists, label in zip(existence, labels):
+            if not exists:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{label.replace('_', ' ').title()} upload is not available in storage yet",
+                )
+
+    if data.source_key:
         movie.transcode_status = "pending"
         movie.hls_master_key = None
         movie.duration_seconds = None
         db.add(TranscodeJob(content_id=movie.id, source_key=data.source_key))
-
-    if data.poster_key:
-        if not r2_keys.is_movie_asset_key(movie.slug, data.poster_key):
-            raise HTTPException(status_code=422, detail="poster_key does not match movie")
-        poster_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.poster_key,
-        )
-        if not poster_exists:
-            raise HTTPException(
-                status_code=409, detail="Poster upload is not available in storage yet"
-            )
-
-    if data.banner_key:
-        if not r2_keys.is_movie_asset_key(movie.slug, data.banner_key):
-            raise HTTPException(status_code=422, detail="banner_key does not match movie")
-        banner_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.banner_key,
-        )
-        if not banner_exists:
-            raise HTTPException(
-                status_code=409, detail="Banner upload is not available in storage yet"
-            )
 
     if data.poster_key or data.banner_key:
         poster_task = (

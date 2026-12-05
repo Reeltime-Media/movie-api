@@ -20,7 +20,7 @@ from app.schemas.admin import (
 from app.schemas.content import AdminContentRead, ContentRead, ContentUpdate, PodcastReorder
 from app.schemas.pagination import PaginatedResponse, PaginationDep, build_paginated_response
 from app.services import r2_keys, storage
-from app.services.admin.helpers import purchase_counts_for_content, watch_counts_for_content
+from app.services.admin.helpers import purchase_counts_for_content, reorder_items, watch_counts_for_content
 from app.services.content_delete import delete_content_dependencies
 from app.services.content_publish import ensure_podcast_publishable
 from app.services.content_slug import unique_content_slug
@@ -81,23 +81,9 @@ async def create_admin_podcast_draft(data: AdminPodcastCreate, db: DBSession, _:
 
 
 @router.put("/podcasts/reorder", status_code=204)
-async def reorder_admin_podcasts(
-    data: PodcastReorder,
-    db: DBSession,
-    _: AdminUser,
-):
+async def reorder_admin_podcasts(data: PodcastReorder, db: DBSession, _: AdminUser):
     """Assign sequential sort_order (0, 1, 2...) to podcasts by id."""
-    if not data.ids:
-        return
-    result = await db.execute(
-        select(Content).where(Content.id.in_(data.ids), Content.type == "podcast")
-    )
-    by_id = {p.id: p for p in result.scalars().all()}
-    for index, podcast_id in enumerate(data.ids):
-        if podcast_id in by_id:
-            by_id[podcast_id].sort_order = index
-    await db.commit()
-    await cache_delete_prefix("podcasts:")
+    await reorder_items(db, Content, data.ids, "podcasts:")
 
 
 @router.get("/podcasts", response_model=PaginatedResponse[AdminContentRead])
@@ -257,11 +243,7 @@ async def complete_admin_podcast_asset_upload(
     if data.audio_key:
         if not r2_keys.is_podcast_asset_key(podcast.slug, data.audio_key):
             raise HTTPException(status_code=422, detail="audio_key does not match podcast")
-        audio_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.audio_key,
-        )
+        audio_exists = await asyncio.to_thread(storage.object_exists, data.audio_key)
         if not audio_exists:
             raise HTTPException(
                 status_code=409, detail="Audio upload is not available in storage yet"
@@ -272,11 +254,7 @@ async def complete_admin_podcast_asset_upload(
     if data.poster_key:
         if not r2_keys.is_podcast_asset_key(podcast.slug, data.poster_key):
             raise HTTPException(status_code=422, detail="poster_key does not match podcast")
-        poster_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.poster_key,
-        )
+        poster_exists = await asyncio.to_thread(storage.object_exists, data.poster_key)
         if not poster_exists:
             raise HTTPException(
                 status_code=409, detail="Cover upload is not available in storage yet"

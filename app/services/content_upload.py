@@ -21,9 +21,8 @@ async def start_multipart_upload(
     banner_key: str | None = None,
     banner_content_type: str | None = None,
 ) -> dict[str, Any]:
-    loop = asyncio.get_event_loop()
-    upload_id = await loop.run_in_executor(
-        None, storage.create_multipart_upload, source_key, video_content_type
+    upload_id = await asyncio.to_thread(
+        storage.create_multipart_upload, source_key, video_content_type
     )
 
     poster_upload_url: str | None = None
@@ -63,10 +62,9 @@ async def complete_multipart_upload(
         [{"PartNumber": p.part_number, "ETag": p.etag} for p in parts],
         key=lambda x: x["PartNumber"],
     )
-    loop = asyncio.get_event_loop()
     try:
-        await loop.run_in_executor(
-            None, storage.complete_multipart_upload, source_key, upload_id, r2_parts
+        await asyncio.to_thread(
+            storage.complete_multipart_upload, source_key, upload_id, r2_parts
         )
     except Exception as exc:
         raise HTTPException(
@@ -78,18 +76,16 @@ async def verify_storage_objects_exist(
     *keys: str | None,
     missing_detail: str,
 ) -> None:
-    loop = asyncio.get_event_loop()
     for key in keys:
         if not key:
             continue
-        exists = await loop.run_in_executor(None, storage.object_exists, key)
+        exists = await asyncio.to_thread(storage.object_exists, key)
         if not exists:
             raise HTTPException(status_code=409, detail=missing_detail)
 
 
 async def abort_multipart_upload(source_key: str, upload_id: str) -> None:
-    loop = asyncio.get_event_loop()
     try:
-        await loop.run_in_executor(None, storage.abort_multipart_upload, source_key, upload_id)
+        await asyncio.to_thread(storage.abort_multipart_upload, source_key, upload_id)
     except Exception:
         pass

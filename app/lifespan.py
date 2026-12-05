@@ -39,17 +39,17 @@ async def app_lifespan(app: FastAPI):
         )
 
     if (
-        get_settings().bakong_run_background_in_api
-        and get_settings().bakong_nbc_settle_enabled
-        and get_settings().bakong_sweeper_enabled
+        settings.bakong_run_background_in_api
+        and settings.bakong_nbc_settle_enabled
+        and settings.bakong_sweeper_enabled
     ):
         start_bakong_sweeper()
     else:
         logger.info(
             "Bakong sweeper not started in API (in_api=%s nbc_settle=%s sweeper=%s)",
-            get_settings().bakong_run_background_in_api,
-            get_settings().bakong_nbc_settle_enabled,
-            get_settings().bakong_sweeper_enabled,
+            settings.bakong_run_background_in_api,
+            settings.bakong_nbc_settle_enabled,
+            settings.bakong_sweeper_enabled,
         )
 
     from app.services.bakong_health_monitor import (
@@ -57,14 +57,14 @@ async def app_lifespan(app: FastAPI):
         stop_bakong_health_monitor,
     )
 
-    if get_settings().bakong_run_background_in_api:
+    if settings.bakong_run_background_in_api:
         start_bakong_health_monitor()
     else:
         logger.info("Bakong health monitor not started in API (run worker instead)")
 
     from app.services.publish_sweeper import start_publish_sweeper, stop_publish_sweeper
 
-    if get_settings().publish_sweeper_enabled:
+    if settings.publish_sweeper_enabled:
         start_publish_sweeper()
     else:
         logger.info("Publish sweeper disabled")

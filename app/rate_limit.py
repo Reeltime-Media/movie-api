@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 import logging
-import os
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+
+from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 
 def _storage_uri() -> str | None:
     """Use Redis for SlowAPI counters when REDIS_URL is set (shared across workers)."""
-    url = (os.environ.get("REDIS_URL") or "").strip()
+    url = (get_settings().redis_url or "").strip()
     return url or None
 
 

@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,25 @@ from app.models.series import Series
 from app.models.transcode_job import TranscodeJob
 from app.models.watch_progress import WatchProgress
 from app.schemas.admin import TranscodeJobRead
+from app.services.response_cache import cache_delete_prefix
+
+
+async def reorder_items(
+    db: AsyncSession,
+    model_class: Any,
+    ids: list,
+    cache_prefix: str,
+) -> None:
+    """Assign sequential sort_order to rows identified by *ids*, then purge cache."""
+    if not ids:
+        return
+    result = await db.execute(select(model_class).where(model_class.id.in_(ids)))
+    by_id = {row.id: row for row in result.scalars().all()}
+    for index, item_id in enumerate(ids):
+        if item_id in by_id:
+            by_id[item_id].sort_order = index
+    await db.commit()
+    await cache_delete_prefix(cache_prefix)
 
 
 def transcode_jobs_select():

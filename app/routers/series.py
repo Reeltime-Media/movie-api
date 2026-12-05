@@ -32,7 +32,7 @@ from app.catalog.listing import (
     list_series_episodes,
 )
 from app.catalog.series import get_series_or_404
-from app.core.apps import REELTIME
+from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.content_status import validate_content_status
 from app.core.exceptions import NotFoundError
 from app.core.guest import get_guest_id
@@ -265,7 +265,7 @@ async def list_episodes(
     """Published episodes for a series (paginated, ordered by season/episode)."""
     series = await get_series_or_404(db, slug, published_only=True, app=REELTIME)
 
-    is_admin = current_user is not None and current_user.role == "admin"
+    is_admin = current_user is not None and current_user.role == ROLE_ADMIN
     entitled = False
     if current_user is not None:
         entitled = await user_has_active_subscription(db, current_user.id) or (
@@ -470,11 +470,7 @@ async def complete_episode_asset_upload(
     if data.source_key:
         if data.source_key != r2_keys.episode_source_key(slug, episode_slug):
             raise HTTPException(status_code=422, detail="source_key does not match episode")
-        source_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.source_key,
-        )
+        source_exists = await asyncio.to_thread(storage.object_exists, data.source_key)
         if not source_exists:
             raise HTTPException(
                 status_code=409, detail="Video upload is not available in storage yet"
@@ -488,11 +484,7 @@ async def complete_episode_asset_upload(
     if data.poster_key:
         if not r2_keys.is_episode_asset_key(slug, episode_slug, data.poster_key):
             raise HTTPException(status_code=422, detail="poster_key does not match episode")
-        poster_exists = await asyncio.get_event_loop().run_in_executor(
-            None,
-            storage.object_exists,
-            data.poster_key,
-        )
+        poster_exists = await asyncio.to_thread(storage.object_exists, data.poster_key)
         if not poster_exists:
             raise HTTPException(
                 status_code=409, detail="Poster upload is not available in storage yet"

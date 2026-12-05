@@ -5,15 +5,12 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog._utils import normalize_genre
 from app.core.apps import REELTIME
 from app.models.content import Content
 from app.models.genre_rail_item import GenreRailItem
 from app.schemas.content import ContentListItemRead
 from app.schemas.genre_rail import GENRE_RAIL_MAX_PER_GENRE, GenreRailItemRead, GenreRailRead
-
-
-def _normalize_genre(name: str) -> str:
-    return " ".join(name.strip().split())
 
 
 async def enrich_admin_genre_rail_items(
@@ -38,7 +35,7 @@ async def enrich_admin_genre_rail_items(
 
 
 async def validate_genre_rail_add(db: AsyncSession, genre_name: str, content_id: UUID) -> str:
-    genre = _normalize_genre(genre_name)
+    genre = normalize_genre(genre_name)
     if not genre:
         raise ValueError("Genre name is required")
 

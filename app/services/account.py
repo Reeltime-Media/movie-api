@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.apps import ROLE_ADMIN
 from app.core.exceptions import ForbiddenError
 from app.models.comment import Comment
 from app.models.comment_report import CommentReport
@@ -44,7 +45,7 @@ async def delete_user_account(db: AsyncSession, user: User) -> None:
     be kept for accounting and their foreign keys point at it. The email and
     sign-in IDs are freed, so the person can sign up again as a new account.
     """
-    if user.role == "admin":
+    if user.role == ROLE_ADMIN:
         raise ForbiddenError("Admin accounts cannot be deleted from the app")
 
     user_id = user.id

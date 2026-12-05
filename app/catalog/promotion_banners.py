@@ -1,14 +1,10 @@
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog._utils import utc_now
 from app.models.promotion_banner import PromotionBanner
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 async def reorder_promotion_banners(db: AsyncSession, ids: list[UUID]) -> set[str]:
@@ -27,7 +23,7 @@ async def list_active_promotion_banners(
     *,
     placement: str = "home",
 ) -> list[PromotionBanner]:
-    now = _utc_now()
+    now = utc_now()
     stmt = (
         select(PromotionBanner)
         .where(

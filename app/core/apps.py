@@ -11,3 +11,5 @@ AppName = Literal["reeltime", "tv5"]
 REELTIME: AppName = "reeltime"
 TV5: AppName = "tv5"
 APP_NAMES: tuple[AppName, ...] = (REELTIME, TV5)
+
+ROLE_ADMIN = "admin"

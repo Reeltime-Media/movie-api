@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import select
 
 from app.config import get_settings
+from app.core.apps import ROLE_ADMIN
 from app.core.exceptions import NotFoundError
 from app.core.guest import get_guest_id
 from app.dependencies import DBSession, OptionalUser
@@ -58,7 +59,7 @@ async def authorize_podcast_audio(
         select(Content).where(Content.id == content_id, Content.type == "podcast")
     )
     podcast = result.scalar_one_or_none()
-    if not podcast or (not podcast.is_published and not (user and user.role == "admin")):
+    if not podcast or (not podcast.is_published and not (user and user.role == ROLE_ADMIN)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Podcast not found")
 
     guest_id = None if user else get_guest_id(request)
@@ -94,7 +95,7 @@ async def get_podcast(
     )
     podcast = result.scalar_one_or_none()
     if not podcast or not podcast.is_published:
-        if not (user and user.role == "admin" and podcast):
+        if not (user and user.role == ROLE_ADMIN and podcast):
             raise NotFoundError("Podcast not found")
 
     data = ContentRead.model_validate(podcast)

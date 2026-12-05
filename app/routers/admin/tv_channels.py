@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.core.exceptions import NotFoundError
 from app.dependencies import AdminUser, DBSession
+from app.services.admin.helpers import reorder_items
 from app.models.tv_channel import TVChannel
 from app.schemas.channel import (
     TVChannelCreate,
@@ -64,21 +65,9 @@ async def create_channel(data: TVChannelCreate, db: DBSession, _: AdminUser):
 
 
 @router.put("/reorder", status_code=204)
-async def reorder_admin_tv_channels(
-    data: TVChannelReorder,
-    db: DBSession,
-    _: AdminUser,
-):
+async def reorder_admin_tv_channels(data: TVChannelReorder, db: DBSession, _: AdminUser):
     """Assign sequential sort_order (0, 1, 2...) to TV channels by id."""
-    if not data.ids:
-        return
-    result = await db.execute(select(TVChannel).where(TVChannel.id.in_(data.ids)))
-    by_id = {c.id: c for c in result.scalars().all()}
-    for index, channel_id in enumerate(data.ids):
-        if channel_id in by_id:
-            by_id[channel_id].sort_order = index
-    await db.commit()
-    await cache_delete_prefix("tv:")
+    await reorder_items(db, TVChannel, data.ids, "tv:")
 
 
 @router.get("", response_model=PaginatedResponse[TVChannelRead])

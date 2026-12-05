@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.models.user import User
+from app.schemas._validators import validate_password_strength
 
 
 def user_to_read(user: User) -> "UserRead":
@@ -27,10 +28,8 @@ class UserCreate(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def password_strength(cls, value: str) -> str:
-        if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
-            raise ValueError("Password must include at least one letter and one number")
-        return value
+    def check_password_strength(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class UserUpdate(BaseModel):
@@ -42,12 +41,10 @@ class UserUpdate(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def password_strength(cls, value: str | None) -> str | None:
+    def check_password_strength(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
-            raise ValueError("Password must include at least one letter and one number")
-        return value
+        return validate_password_strength(value)
 
 
 class UserStatusUpdate(BaseModel):
@@ -134,7 +131,5 @@ class ResetPasswordRequest(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def password_strength(cls, value: str) -> str:
-        if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
-            raise ValueError("Password must include at least one letter and one number")
-        return value
+    def check_password_strength(cls, value: str) -> str:
+        return validate_password_strength(value)

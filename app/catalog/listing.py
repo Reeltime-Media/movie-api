@@ -15,7 +15,7 @@ from app.catalog.series import (
     get_series_or_404,
     regions_by_series,
 )
-from app.core.apps import REELTIME
+from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.exceptions import NotFoundError
 from app.models.content import Content
 from app.models.series import Series
@@ -119,7 +119,7 @@ async def get_series_detail(
     current_user: User | None,
     app: str = REELTIME,
 ) -> Series:
-    published_only = not current_user or current_user.role != "admin"
+    published_only = not current_user or current_user.role != ROLE_ADMIN
     return await get_series_or_404(db, slug, published_only=published_only, app=app)
 
 
@@ -195,7 +195,7 @@ async def get_movie_detail(
     if not movie:
         raise NotFoundError("Movie not found")
 
-    is_admin = bool(current_user and current_user.role == "admin")
+    is_admin = bool(current_user and current_user.role == ROLE_ADMIN)
     if not movie.is_published and not is_admin:
         if not await is_coming_soon(db, movie.id):
             raise NotFoundError("Movie not found")

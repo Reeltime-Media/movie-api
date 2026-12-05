@@ -5,6 +5,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 
+from app.core.apps import ROLE_ADMIN
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.dependencies.db import DBSession
@@ -81,7 +82,7 @@ OptionalUser = Annotated[User | None, Depends(get_current_user_optional)]
 
 
 async def require_admin(current_user: CurrentUser) -> User:
-    if current_user.role != "admin":
+    if current_user.role != ROLE_ADMIN:
         raise ForbiddenError("Admin access required")
     return current_user
 

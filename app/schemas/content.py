@@ -5,14 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.money import validate_usd_price
+from app.schemas._validators import empty_to_none
 from app.schemas.match import MatchDetailsRead, MatchDetailsWrite
-
-
-def _empty_to_none(value: str | None) -> str | None:
-    if value is None:
-        return None
-    stripped = value.strip()
-    return stripped or None
 
 
 class ContentUpdate(BaseModel):
@@ -41,12 +35,12 @@ class ContentUpdate(BaseModel):
     @field_validator("title_km")
     @classmethod
     def normalize_title_km(cls, value: str | None) -> str | None:
-        return _empty_to_none(value)
+        return empty_to_none(value)
 
     @field_validator("region")
     @classmethod
     def normalize_region(cls, value: str | None) -> str | None:
-        return _empty_to_none(value)
+        return empty_to_none(value)
 
     @field_validator("price_usd")
     @classmethod

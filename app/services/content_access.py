@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.apps import REELTIME
+from app.core.apps import REELTIME, ROLE_ADMIN
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.content import Content
 from app.models.purchase import Purchase
@@ -28,7 +28,7 @@ async def get_published_content_or_404(
     content = result.scalar_one_or_none()
     if not content:
         raise NotFoundError("Content not found")
-    if user and user.role == "admin":
+    if user and user.role == ROLE_ADMIN:
         return content
     if not content.is_published:
         raise NotFoundError("Content not found")
@@ -105,7 +105,7 @@ async def can_access_content(
     Pass ``is_free_today`` when the caller already resolved Free-today membership
     (e.g. movie detail) to avoid a duplicate DB round-trip.
     """
-    if user and user.role == "admin":
+    if user and user.role == ROLE_ADMIN:
         return True
     if not content.is_published:
         return False
@@ -176,7 +176,7 @@ async def can_access_content(
 async def can_access_channel(db: AsyncSession, user: User | None, channel: TVChannel) -> bool:
     """Live TV channels are subscription-gated (no per-channel purchase, unlike
     single movies) unless the channel is marked free."""
-    if user and user.role == "admin":
+    if user and user.role == ROLE_ADMIN:
         return True
     if channel.is_free:
         return True

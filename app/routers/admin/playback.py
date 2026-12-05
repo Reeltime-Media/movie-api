@@ -83,7 +83,7 @@ async def admin_source_video_url(
             detail="No source video is configured for this title",
         )
 
-    exists = await asyncio.get_event_loop().run_in_executor(None, storage.object_exists, source_key)
+    exists = await asyncio.to_thread(storage.object_exists, source_key)
     if not exists:
         can_rebuild = bool(content.hls_master_key)
         return JSONResponse(
@@ -129,7 +129,7 @@ async def admin_rebuild_source_from_hls(
             detail="No source video path is configured for this title",
         )
 
-    exists = await asyncio.get_event_loop().run_in_executor(None, storage.object_exists, source_key)
+    exists = await asyncio.to_thread(storage.object_exists, source_key)
     if exists:
         return {
             "export_id": None,

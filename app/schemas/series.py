@@ -7,14 +7,8 @@ from pydantic import BaseModel, Field, computed_field, field_validator
 from app.billing.constants import SERIES_UNLOCK_PRICE_USD
 from app.core.apps import REELTIME, AppName
 from app.core.money import validate_usd_price
+from app.schemas._validators import empty_to_none
 from app.schemas.upload import MultipartPart, MultipartPartUrl, MultipartUploadAbort
-
-
-def _empty_to_none(value: str | None) -> str | None:
-    if value is None:
-        return None
-    stripped = value.strip()
-    return stripped or None
 
 
 class SeriesUpdate(BaseModel):
@@ -37,7 +31,7 @@ class SeriesUpdate(BaseModel):
     @field_validator("title_km")
     @classmethod
     def normalize_title_km(cls, value: str | None) -> str | None:
-        return _empty_to_none(value)
+        return empty_to_none(value)
 
     @field_validator("monthly_price_usd")
     @classmethod
@@ -120,7 +114,7 @@ class CreateSeriesBody(BaseModel):
     @field_validator("title_km")
     @classmethod
     def normalize_title_km(cls, value: str | None) -> str | None:
-        return _empty_to_none(value)
+        return empty_to_none(value)
 
     @field_validator("monthly_price_usd")
     @classmethod

@@ -12,8 +12,9 @@ from app.catalog.columns import content_list_load_options
 from app.catalog.listing import get_series_detail, list_published_series, list_series_episodes
 from app.catalog.search import apply_catalog_search
 from app.catalog.series import get_series_or_404
-from app.core.apps import TV5
+from app.core.apps import ROLE_ADMIN, TV5
 from app.core.exceptions import NotFoundError
+from app.core.guest import get_guest_id
 from app.dependencies import DBSession, OptionalUser
 from app.models.content import Content
 from app.models.match_details import MatchDetails
@@ -24,7 +25,7 @@ from app.schemas.pagination import PaginatedResponse, PaginationDep, build_pagin
 from app.schemas.series import SeriesListItemRead, SeriesRead
 from app.schemas.subscription_plan import SubscriptionPlanRead
 from app.schemas.tv5 import Tv5MatchListItemRead
-from app.services.content_access import can_access_content, user_has_active_subscription
+from app.services.content_access import can_access_content, has_series_purchase, user_has_active_subscription
 from app.services.hero_featured import TV5_HOME_PLACEMENT, resolve_hero_slides
 from app.services.pagination import paginate_query
 from app.services.response_cache import cache_get_or_set
@@ -78,14 +79,21 @@ async def get_tv5_series(slug: str, db: DBSession, current_user: OptionalUser):
 async def list_tv5_episodes(
     slug: str,
     db: DBSession,
+    request: Request,
     current_user: OptionalUser,
     pagination: PaginationDep,
 ):
     series = await get_series_or_404(db, slug, published_only=True, app=TV5)
-    is_admin = current_user is not None and current_user.role == "admin"
-    entitled = current_user is not None and await user_has_active_subscription(
-        db, current_user.id, app=TV5
-    )
+    is_admin = current_user is not None and current_user.role == ROLE_ADMIN
+    entitled = False
+    if current_user is not None:
+        entitled = await user_has_active_subscription(
+            db, current_user.id, app=TV5
+        ) or await has_series_purchase(db, series.id, user_id=current_user.id)
+    else:
+        guest_id = get_guest_id(request)
+        if guest_id:
+            entitled = await has_series_purchase(db, series.id, guest_id=guest_id)
     return await list_series_episodes(
         db,
         series,
