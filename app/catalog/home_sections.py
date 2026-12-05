@@ -446,14 +446,18 @@ async def resolve_public_sections(
             if not series_items:
                 from app.catalog.columns import series_list_load_options
 
+                series_fallback_filters = [
+                    Series.is_published.is_(True),
+                    Series.app == REELTIME,
+                ]
+                if platform is not None:
+                    series_fallback_filters.append(
+                        platforms_contain(Series.platforms, platform)
+                    )
                 series_fallback = await db.execute(
                     select(Series)
                     .options(series_list_load_options())
-                    .where(
-                        Series.is_published.is_(True),
-                        Series.app == REELTIME,
-                        platforms_contain(Series.platforms, platform),
-                    )
+                    .where(*series_fallback_filters)
                     .order_by(Series.created_at.desc())
                     .limit(cap or 12)
                 )
@@ -500,15 +504,19 @@ async def resolve_public_sections(
             elif section.type in ("trending", "most_watched"):
                 from app.catalog.columns import content_list_load_options
 
+                catalog_filters = [
+                    Content.type == "single",
+                    Content.app == REELTIME,
+                    Content.is_published.is_(True),
+                ]
+                if platform is not None:
+                    catalog_filters.append(
+                        platforms_contain(Content.platforms, platform)
+                    )
                 catalog = await db.execute(
                     select(Content)
                     .options(content_list_load_options())
-                    .where(
-                        Content.type == "single",
-                        Content.app == REELTIME,
-                        Content.is_published.is_(True),
-                        platforms_contain(Content.platforms, platform),
-                    )
+                    .where(*catalog_filters)
                     .order_by(Content.created_at.desc())
                     .limit((cap or 12) + 10)
                 )
