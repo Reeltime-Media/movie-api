@@ -451,9 +451,7 @@ async def resolve_public_sections(
                     Series.app == REELTIME,
                 ]
                 if platform is not None:
-                    series_fallback_filters.append(
-                        platforms_contain(Series.platforms, platform)
-                    )
+                    series_fallback_filters.append(platforms_contain(Series.platforms, platform))
                 series_fallback = await db.execute(
                     select(Series)
                     .options(series_list_load_options())
@@ -510,9 +508,7 @@ async def resolve_public_sections(
                     Content.is_published.is_(True),
                 ]
                 if platform is not None:
-                    catalog_filters.append(
-                        platforms_contain(Content.platforms, platform)
-                    )
+                    catalog_filters.append(platforms_contain(Content.platforms, platform))
                 catalog = await db.execute(
                     select(Content)
                     .options(content_list_load_options())
